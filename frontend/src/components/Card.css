@@ -1,0 +1,168 @@
+.playing-card {
+  --card-red: #d0122d;
+  --card-ink: #1a1a1a;
+  position: relative;
+  display: block;
+  width: var(--card-width, 5.75rem);
+  aspect-ratio: 5 / 7;
+  font-size: calc(var(--card-width, 5.75rem) * 0.2);
+  border: 1px solid #d9d9d9;
+  border-radius: 8%;
+  background: #fff;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.8) inset,
+    0 8px 16px rgba(0, 0, 0, 0.18);
+  color: var(--card-ink);
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.playing-card[data-red='true'] {
+  color: var(--card-red);
+}
+
+.game-header {
+  container-type: inline-size;
+}
+
+.window-frame {
+  position: absolute;
+  top: 4rem;
+  left: 50%;
+  width: 42%;
+  transform: translateX(-50%);
+  container-type: inline-size;
+  pointer-events: none;
+}
+
+.playing-card.flank {
+  position: absolute;
+  top: calc(4rem + 13.5cqw);
+  z-index: 5;
+  width: 22cqw;
+  font-size: 4.4cqw;
+}
+
+.playing-card.flank-left {
+  left: 3.5cqw;
+}
+
+.playing-card.flank-right {
+  right: 3.5cqw;
+}
+
+.playing-card.in-window {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 0;
+  width: 52cqw;
+  font-size: 10.4cqw;
+  transform: translate(-50%, -50%);
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.playing-card .face {
+  position: absolute;
+  inset: 5%;
+}
+
+.playing-card .index {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
+  font-family: Georgia, 'Iowan Old Style', Palatino, serif;
+  font-weight: 700;
+  z-index: 1;
+}
+
+.playing-card .index-rank {
+  font-size: 1.15em;
+  letter-spacing: -0.04em;
+}
+
+.playing-card[data-rank='10'] .index-rank {
+  font-size: 0.95em;
+  letter-spacing: -0.08em;
+}
+
+.playing-card[data-rank='Joker'] .index-rank {
+  font-size: 0.48em;
+  letter-spacing: -0.03em;
+}
+
+.playing-card .index-suit {
+  width: 0.72em;
+  margin-top: 0.04em;
+}
+
+.playing-card .index-suit svg,
+.playing-card .ace-pip svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.playing-card .index.corner-br {
+  top: auto;
+  left: auto;
+  right: 0;
+  bottom: 0;
+  transform: rotate(180deg);
+}
+
+.playing-card .ace-pip {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 46%;
+  transform: translate(-50%, -50%);
+}
+
+.playing-card .face-art {
+  position: absolute;
+  inset: 11% 4% 11% 8%;
+  width: calc(100% - 12%);
+  height: calc(100% - 22%);
+  object-fit: contain;
+  object-position: center;
+  pointer-events: none;
+}
+
+.playing-card .court {
+  position: absolute;
+  inset: 16% 18% 16% 20%;
+}
+
+.playing-card .court svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.playing-card.face-down {
+  background:
+    radial-gradient(circle at 50% 50%, transparent 38%, rgba(255, 255, 255, 0.08) 39% 41%, transparent 42%),
+    repeating-linear-gradient(45deg, #123a86 0 6px, #0d2f70 6px 12px);
+  border-color: #0a255c;
+}
+
+.playing-card .back-frame {
+  position: absolute;
+  inset: 6%;
+  border: 2px solid rgba(255, 255, 255, 0.75);
+  border-radius: 6%;
+}
+
+.playing-card .back-frame::after {
+  content: '';
+  position: absolute;
+  inset: 8%;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 4%;
+}
