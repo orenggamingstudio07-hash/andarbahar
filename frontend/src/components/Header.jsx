@@ -1,10 +1,5 @@
 import plaque from '../assets/Ornate Gold Plaque Frame.webp'
 import Card from './Card.jsx'
-import { DECK } from '../game/deck.js'
-
-const windowCard = DECK.find((card) => card.rank === 'Q' && card.suit === 'hearts')
-const leftCard = DECK.find((card) => card.rank === 'K' && card.suit === 'spades')
-const rightCard = DECK.find((card) => card.rank === 'A' && card.suit === 'diamonds')
 
 function ProfileIcon() {
   return (
@@ -46,7 +41,58 @@ function MenuIcon() {
   )
 }
 
-export default function Header({ name = 'Player', balance = '₹ 0.00' }) {
+function DealSide({ side, cards, matched }) {
+  const shift = Math.max(0, cards.length - 3)
+  const last = cards.length - 1
+  const arriving = last >= 0 ? cards[last] : null
+
+  return (
+    <div className={`deal-anchor ${side}`} aria-label={side === 'andar' ? 'Andar cards' : 'Bahar cards'}>
+      <div className="deal-side">
+        <div className="deal-stack" style={{ '--shift': shift }}>
+          {cards.map((card, index) => (
+            <div
+              key={`${card.rank}-${card.suit}`}
+              className="dealt-slot"
+              style={{ '--i': index }}
+              aria-hidden={index === last ? true : undefined}
+            >
+              <Card
+                rank={card.rank}
+                suit={card.suit}
+                className={index === last ? 'dealt is-settling' : 'dealt'}
+              />
+            </div>
+          ))}
+        </div>
+      </div>
+      {arriving ? (
+        <div
+          key={`${arriving.rank}-${arriving.suit}`}
+          className="dealt-flight"
+          style={{ '--i': last, '--shift': shift }}
+        >
+          <Card
+            rank={arriving.rank}
+            suit={arriving.suit}
+            className={matched ? 'dealt is-match' : 'dealt'}
+          />
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+export default function Header({
+  name = 'Player',
+  balance = '₹ 0.00',
+  roundId = null,
+  secondsLeft = null,
+  windowCard = null,
+  andar = [],
+  bahar = [],
+  matchedSide = null,
+}) {
   return (
     <header className="game-header absolute inset-x-0 top-0 z-10 flex items-start justify-between px-3 pt-3 text-white">
       <div className="flex items-center gap-2">
@@ -62,12 +108,24 @@ export default function Header({ name = 'Player', balance = '₹ 0.00' }) {
           <span className="text-xs font-medium text-white/90">{balance}</span>
         </div>
       </div>
-      <Card rank={leftCard.rank} suit={leftCard.suit} className="flank flank-left" />
+      <DealSide side="andar" cards={andar} matched={matchedSide === 'ANDAR'} />
       <div className="window-frame">
+        {roundId || secondsLeft != null ? (
+          <div className="round-row">
+            {roundId ? <p className="round-id">Round {roundId}</p> : null}
+            {secondsLeft != null ? (
+              <p className="bet-timer" aria-live="polite" aria-label={`Betting closes in ${secondsLeft} seconds`}>
+                {secondsLeft}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
         <img src={plaque} alt="" className="relative z-10 block h-auto w-full" />
-        <Card rank={windowCard.rank} suit={windowCard.suit} className="in-window" />
+        {windowCard ? (
+          <Card rank={windowCard.rank} suit={windowCard.suit} className="in-window" />
+        ) : null}
       </div>
-      <Card rank={rightCard.rank} suit={rightCard.suit} className="flank flank-right" />
+      <DealSide side="bahar" cards={bahar} matched={matchedSide === 'BAHAR'} />
       <button
         type="button"
         aria-label="Menu"

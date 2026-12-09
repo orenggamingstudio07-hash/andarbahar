@@ -35,20 +35,137 @@
   pointer-events: none;
 }
 
-.playing-card.flank {
+.round-row {
   position: absolute;
-  top: calc(4rem + 13.5cqw);
-  z-index: 5;
-  width: 22cqw;
-  font-size: 4.4cqw;
+  top: 0;
+  left: 50%;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  transform: translate(-50%, -55%);
 }
 
-.playing-card.flank-left {
-  left: 3.5cqw;
+.round-id {
+  margin: 0;
+  padding: 0.12rem 0.5rem;
+  border: 1px solid rgba(226, 180, 74, 0.9);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #ffe7a3;
+  font-size: clamp(0.62rem, 3.2cqw, 0.78rem);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
 }
 
-.playing-card.flank-right {
-  right: 3.5cqw;
+.bet-timer {
+  display: grid;
+  place-items: center;
+  width: 1.55rem;
+  height: 1.55rem;
+  margin: 0;
+  border: 1px solid rgba(226, 180, 74, 0.95);
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.62);
+  color: #ffe7a3;
+  font-size: 0.78rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+}
+
+.deal-anchor {
+  position: absolute;
+  top: 4.6rem;
+  z-index: 6;
+  width: 20cqw;
+  height: 46cqw;
+}
+
+.deal-anchor.andar {
+  left: 2.4cqw;
+}
+
+.deal-anchor.bahar {
+  right: 2.4cqw;
+}
+
+.deal-side {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.deal-stack {
+  position: absolute;
+  inset: 0 0.35cqw;
+  transform: translateY(calc(var(--shift, 0) * -3.1cqw));
+  transition: transform 0.95s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+.dealt-flight {
+  position: absolute;
+  top: calc((var(--i) - var(--shift, 0)) * 3.1cqw);
+  right: 0.35cqw;
+  left: 0.35cqw;
+  z-index: 2;
+  animation: deal-andar 0.95s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+  pointer-events: none;
+}
+
+.deal-anchor.bahar .dealt-flight {
+  animation-name: deal-bahar;
+}
+
+.playing-card.dealt.is-settling {
+  visibility: hidden;
+}
+
+.dealt-slot {
+  position: absolute;
+  top: calc(var(--i) * 3.1cqw);
+  left: 0;
+  z-index: calc(var(--i) + 1);
+  width: 100%;
+}
+
+.playing-card.dealt {
+  position: relative;
+  width: 100%;
+  font-size: 3.5cqw;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.28);
+}
+
+.playing-card.dealt.is-match {
+  outline: 0.28cqw solid #ffe7a3;
+  outline-offset: 0.12cqw;
+}
+
+@keyframes deal-andar {
+  from {
+    transform: translate3d(34cqw, 16cqw, 0) scale(1.08);
+  }
+}
+
+@keyframes deal-bahar {
+  from {
+    transform: translate3d(-34cqw, 16cqw, 0) scale(1.08);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .deal-stack {
+    transition: none;
+  }
+
+  .dealt-flight {
+    animation: none;
+  }
 }
 
 .playing-card.in-window {

@@ -1,0 +1,145 @@
+import { useEffect, useRef } from 'react'
+import andarWins from '../assets/andar-wins.mp3'
+import background from '../assets/background.mp3'
+import baharWins from '../assets/bahar-wins.mp3'
+import placeYourBet from '../assets/game_started_please _place _your_bet.wav'
+import bettingClosed from '../assets/betting_is_closed.wav'
+
+export const BETTING_WINDOW_MS = 25000
+export const WIN_SOUND_DELAY_MS = 800
+export const NEXT_ROUND_DELAY_MS = 5000
+const MUSIC_VOLUME = 0.45
+const DUCKED_VOLUME = 0.18
+
+const WIN_CLIPS = {
+  ANDAR: andarWins,
+  BAHAR: baharWins,
+}
+
+export default function BackgroundSound({ roundId, bettingId, winner, onBettingStarted, onBettingClosed, onWinSoundEnded }) {
+  const musicRef = useRef(null)
+  const voiceRef = useRef(null)
+  const onStartedRef = useRef(onBettingStarted)
+  const onClosedRef = useRef(onBettingClosed)
+  const onWinEndedRef = useRef(onWinSoundEnded)
+  const openRoundRef = useRef(null)
+  const playVoiceRef = useRef(null)
+  const seenRoundRef = useRef(null)
+  const heardWinRef = useRef(null)
+
+  useEffect(() => {
+    onStartedRef.current = onBettingStarted
+    onClosedRef.current = onBettingClosed
+    onWinEndedRef.current = onWinSoundEnded
+  }, [onBettingStarted, onBettingClosed, onWinSoundEnded])
+
+  useEffect(() => {
+    const music = musicRef.current
+    const voice = voiceRef.current
+    if (!music || !voice) return undefined
+
+    let cancelled = false
+    let timer = 0
+    let winClip = false
+
+    music.loop = true
+    music.volume = MUSIC_VOLUME
+
+    const duck = () => {
+      music.volume = DUCKED_VOLUME
+    }
+
+    const restore = () => {
+      music.volume = MUSIC_VOLUME
+      if (!winClip || cancelled) return
+      winClip = false
+      onWinEndedRef.current?.()
+    }
+
+    const playVoice = (src) => {
+      winClip = src === andarWins || src === baharWins
+      voice.src = src
+      voice.currentTime = 0
+      voice.volume = 1
+      const playing = voice.play()
+      if (playing) playing.catch(() => {})
+    }
+
+    playVoiceRef.current = playVoice
+
+    const closeBetting = () => {
+      if (cancelled) return
+      playVoice(bettingClosed)
+      onClosedRef.current?.()
+    }
+
+    const beginWindow = () => {
+      if (cancelled) return
+      window.clearTimeout(timer)
+      playVoice(placeYourBet)
+      onStartedRef.current?.()
+      timer = window.setTimeout(closeBetting, BETTING_WINDOW_MS)
+    }
+
+    openRoundRef.current = () => {
+      if (cancelled) return
+      beginWindow()
+    }
+
+    const startMusic = () => {
+      const playing = music.play()
+      if (playing) playing.catch(() => {})
+    }
+
+    const resume = () => {
+      if (music.paused) startMusic()
+    }
+
+    voice.addEventListener('play', duck)
+    voice.addEventListener('ended', restore)
+    startMusic()
+    window.addEventListener('pointerdown', resume)
+    window.addEventListener('keydown', resume)
+
+    return () => {
+      cancelled = true
+      openRoundRef.current = null
+      playVoiceRef.current = null
+      window.clearTimeout(timer)
+      window.removeEventListener('pointerdown', resume)
+      window.removeEventListener('keydown', resume)
+      voice.removeEventListener('play', duck)
+      voice.removeEventListener('ended', restore)
+      music.pause()
+      voice.pause()
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!bettingId) return undefined
+    seenRoundRef.current = bettingId
+    openRoundRef.current?.()
+    return () => {
+      if (seenRoundRef.current === bettingId) seenRoundRef.current = null
+    }
+  }, [bettingId])
+
+  useEffect(() => {
+    const clip = WIN_CLIPS[winner]
+    if (!clip) return undefined
+    const key = `${roundId}:${winner}`
+    if (heardWinRef.current === key) return undefined
+    const timer = window.setTimeout(() => {
+      heardWinRef.current = key
+      playVoiceRef.current?.(clip)
+    }, WIN_SOUND_DELAY_MS)
+    return () => window.clearTimeout(timer)
+  }, [winner, roundId])
+
+  return (
+    <>
+      <audio ref={musicRef} src={background} loop preload="auto" />
+      <audio ref={voiceRef} preload="auto" />
+    </>
+  )
+}

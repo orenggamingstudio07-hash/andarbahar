@@ -1,0 +1,302 @@
+.bet-board {
+  position: absolute;
+  z-index: 20;
+  right: 1.6%;
+  bottom: 1.1%;
+  left: 1.6%;
+  container-type: inline-size;
+  font-family: Georgia, 'Iowan Old Style', Palatino, serif;
+  color: #fff;
+}
+
+.featured {
+  position: relative;
+  padding: 1.35cqw;
+  border: 0.62cqw solid transparent;
+  border-radius: 3.4cqw;
+  background:
+    linear-gradient(#3a160c, #3a160c) padding-box,
+    linear-gradient(180deg, #fff6c8 0%, #e8c15a 32%, #8d5716 68%, #f6e29a 100%) border-box;
+  box-shadow:
+    inset 0 0 0 0.14cqw rgba(74, 36, 8, 0.7),
+    0 0.55cqw 1.1cqw rgba(0, 0, 0, 0.4);
+}
+
+.main-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 15.5cqw;
+  overflow: hidden;
+  border-radius: 2.1cqw;
+}
+
+.main-spot,
+.early-spot,
+.range-spot {
+  min-height: 2.75rem;
+  cursor: pointer;
+  font: inherit;
+}
+
+.main-spot {
+  border: 0;
+  font-size: clamp(0.95rem, 5.1cqw, 1.7rem);
+  font-weight: 700;
+  letter-spacing: 0.16em;
+}
+
+.main-spot.andar {
+  padding-right: 9cqw;
+  color: #efc0f2;
+  background:
+    radial-gradient(circle at 28% 42%, rgba(255, 255, 255, 0.1), transparent 26%),
+    radial-gradient(circle at 72% 70%, rgba(0, 0, 0, 0.22), transparent 34%),
+    linear-gradient(180deg, #743892, #4c186c 58%, #381254);
+}
+
+.main-spot.bahar {
+  padding-left: 9cqw;
+  color: #f3b0aa;
+  background:
+    radial-gradient(circle at 70% 38%, rgba(255, 255, 255, 0.1), transparent 26%),
+    radial-gradient(circle at 30% 72%, rgba(0, 0, 0, 0.22), transparent 34%),
+    linear-gradient(180deg, #b1333c, #861824 58%, #641018);
+}
+
+.count-badge {
+  position: absolute;
+  top: 0.2cqw;
+  left: 50%;
+  z-index: 2;
+  width: 18.5cqw;
+  transform: translate(-50%, -8%);
+  pointer-events: none;
+  filter: drop-shadow(0 0.2cqw 0.25cqw rgba(0, 0, 0, 0.35));
+}
+
+.count-shape {
+  display: block;
+  width: 100%;
+  height: auto;
+  transform: scaleY(-1);
+}
+
+.count-copy {
+  position: absolute;
+  inset: 32% 14% 12%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #f6d56b;
+  text-shadow: 0 0.12cqw 0 rgba(90, 48, 0, 0.45);
+}
+
+.count-num {
+  font-size: clamp(1.05rem, 6cqw, 2rem);
+  font-weight: 800;
+  line-height: 0.85;
+}
+
+.count-label {
+  font-size: clamp(0.62rem, 2.7cqw, 0.95rem);
+  font-weight: 700;
+}
+
+.early-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.25cqw;
+  margin-top: 1.25cqw;
+}
+
+.early-spot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2cqw;
+  padding: 1.1cqw 0.4cqw;
+  border: 0.32cqw solid #d7a44a;
+  border-radius: 1.5cqw;
+  color: #fff;
+}
+
+.early-spot.andar {
+  background:
+    radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.12), transparent 32%),
+    linear-gradient(180deg, #6a3290, #43145f);
+}
+
+.early-spot.mid {
+  background:
+    radial-gradient(circle at 50% 30%, rgba(255, 255, 255, 0.08), transparent 34%),
+    linear-gradient(180deg, #7a2438, #4d1024);
+}
+
+.early-spot.bahar {
+  background:
+    radial-gradient(circle at 70% 30%, rgba(255, 255, 255, 0.12), transparent 32%),
+    linear-gradient(180deg, #a41f2c, #6d121c);
+}
+
+.range-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.45cqw;
+}
+
+.range-spot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15cqw;
+  padding: 1.15cqw 0.35cqw;
+  border: 0;
+  border-radius: 1.8cqw;
+  color: #fff;
+  background: linear-gradient(180deg, #6a92f2 0%, #3d66d8 46%, #2b4cb8 100%);
+  box-shadow:
+    inset 0 0.22cqw 0 rgba(255, 255, 255, 0.32),
+    0 0.35cqw 0.55cqw rgba(0, 0, 0, 0.32);
+}
+
+.spot-name {
+  font-size: clamp(0.68rem, 3.15cqw, 1rem);
+  font-weight: 700;
+  line-height: 1.05;
+}
+
+.spot-odds {
+  font-size: clamp(0.64rem, 2.85cqw, 0.92rem);
+  font-weight: 600;
+  line-height: 1.05;
+}
+
+.coin-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.15cqw;
+  margin: 1.7cqw 0 1.5cqw;
+  padding: 0.8cqw 0.4cqw 0;
+}
+
+.coin {
+  --coin: #1d4fbf;
+  --coin-hi: #8eb0ff;
+  --coin-lo: #16388f;
+  --coin-ink: #fff;
+  position: relative;
+  width: 11.6cqw;
+  aspect-ratio: 1;
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: repeating-conic-gradient(#f7f7f7 0 14deg, var(--coin) 14deg 36deg);
+  box-shadow:
+    0 0.45cqw 0.7cqw rgba(0, 0, 0, 0.4),
+    inset 0 0 0 0.28cqw rgba(0, 0, 0, 0.35);
+}
+
+.coin-face {
+  position: absolute;
+  inset: 16%;
+  display: grid;
+  place-items: center;
+  border: 0.38cqw solid rgba(255, 255, 255, 0.72);
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, var(--coin-hi), var(--coin) 46%, var(--coin-lo));
+  color: var(--coin-ink);
+  font-family: system-ui, sans-serif;
+  font-size: clamp(0.55rem, 2.35cqw, 0.82rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  box-shadow: inset 0 0.2cqw 0.35cqw rgba(255, 255, 255, 0.28);
+}
+
+.coin.c20 {
+  --coin: #c81e2b;
+  --coin-hi: #ff8d90;
+  --coin-lo: #8a1018;
+}
+
+.coin.c50 {
+  --coin: #178a3c;
+  --coin-hi: #7dde8f;
+  --coin-lo: #0c5a24;
+}
+
+.coin.c100 {
+  --coin: #1c1c1c;
+  --coin-hi: #5a5a5a;
+  --coin-lo: #050505;
+  --coin-ink: #f6d56b;
+}
+
+.coin.c200 {
+  --coin: #e06a12;
+  --coin-hi: #ffc078;
+  --coin-lo: #9a3e08;
+}
+
+.coin.c500 {
+  --coin: #6b21a8;
+  --coin-hi: #c084fc;
+  --coin-lo: #45116e;
+}
+
+.coin.c1000 {
+  --coin: #e0b03a;
+  --coin-hi: #fff0b0;
+  --coin-lo: #9a7010;
+  --coin-ink: #3a2504;
+}
+
+.coin.c1000 .coin-face {
+  font-size: clamp(0.5rem, 2.15cqw, 0.72rem);
+}
+
+.coin[aria-pressed='true'] {
+  transform: translateY(-0.7cqw);
+  outline: 0.4cqw solid #ffe08a;
+  outline-offset: 0.2cqw;
+}
+
+.bet-board button[aria-pressed='true'] {
+  outline: 0.42cqw solid #ffe08a;
+  outline-offset: 0.12cqw;
+}
+
+.bet-board button:focus-visible {
+  outline: 0.4cqw solid #fff;
+  outline-offset: 0.18cqw;
+}
+
+.bet-board button:hover {
+  filter: brightness(1.08);
+}
+
+.bet-board button:active {
+  transform: translateY(1px);
+}
+
+.bet-board.is-closed button {
+  cursor: default;
+  filter: saturate(0.65) brightness(0.78);
+}
+
+.bet-board.is-closed button:hover,
+.bet-board.is-closed button:active {
+  transform: none;
+  filter: saturate(0.65) brightness(0.78);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bet-board button:active {
+    transform: none;
+  }
+}
