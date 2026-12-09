@@ -1,10 +1,11 @@
 import { useState } from 'react'
+import { CARD_RANGES, boardOdds, formatOdds } from '../game/rules.js'
 import './BetBoard.css'
 
 const EARLY_BETS = [
-  { id: 'first-andar', name: '1st ANDAR', odds: '1:15.5', tone: 'andar' },
-  { id: 'first-3', name: 'FIRST 3', odds: '', tone: 'mid' },
-  { id: 'first-bahar', name: '1st BAHAR', odds: '1:15', tone: 'bahar' },
+  { id: 'first-andar', name: '1st ANDAR', tone: 'andar' },
+  { id: 'first-3', name: 'FIRST 3', tone: 'mid' },
+  { id: 'first-bahar', name: '1st BAHAR', tone: 'bahar' },
 ]
 
 const COINS = [
@@ -17,17 +18,11 @@ const COINS = [
   { value: 1000, tone: 'c1000' },
 ]
 
-const RANGE_BETS = [
-  { id: '1-5', name: '1 - 5 Cards', odds: '1:2.4' },
-  { id: '6-10', name: '6 - 10 Cards', odds: '1:3.25' },
-  { id: '11-15', name: '11 - 15 Cards', odds: '1:4.4' },
-  { id: '16-20', name: '16 - 20 Cards', odds: '1:6.2' },
-  { id: '21-25', name: '21 - 25 Cards', odds: '1:9' },
-  { id: '26-30', name: '26 - 30 Cards', odds: '1:13.9' },
-  { id: '31-35', name: '31 - 35 Cards', odds: '1:23.5' },
-  { id: '36-40', name: '36 - 40 Cards', odds: '1:47' },
-  { id: '41-plus', name: '41 or more', odds: '1:114' },
-]
+const RANGE_BETS = CARD_RANGES.map((range) => ({
+  id: range.id,
+  name: range.name,
+  odds: formatOdds(range.odds),
+}))
 
 function CountBadge({ count }) {
   return (
@@ -61,24 +56,37 @@ function CountBadge({ count }) {
   )
 }
 
-export default function BetBoard({ cardCount = 0, open = true, onPlaceStake, onClearStake }) {
-  const [selected, setSelected] = useState(null)
+function StakeChip({ amount }) {
+  if (!amount) return null
+  return <span className="stake-chip">{amount}</span>
+}
+
+export default function BetBoard({
+  cardCount = 0,
+  open = true,
+  stakes = {},
+  odds = boardOdds('spades'),
+  winning = [],
+  onPlaceStake,
+  onResetStakes,
+}) {
   const [coin, setCoin] = useState(10)
 
   const choose = (id) => {
     if (!open) return
-    if (selected === id) {
-      onClearStake?.()
-      setSelected(null)
-      return
-    }
-    if (onPlaceStake && !onPlaceStake(coin)) return
-    setSelected(id)
+    onPlaceStake?.(id, coin)
   }
 
   const pickCoin = (value) => {
     if (!open) return
     setCoin(value)
+  }
+
+  const hasStake = Object.values(stakes).some((amount) => amount > 0)
+
+  const reset = () => {
+    if (!open || !hasStake) return
+    onResetStakes?.()
   }
 
   return (
@@ -87,21 +95,25 @@ export default function BetBoard({ cardCount = 0, open = true, onPlaceStake, onC
         <div className="main-row">
           <button
             type="button"
-            className="main-spot andar"
-            aria-pressed={selected === 'andar'}
+            className={`main-spot andar${winning.includes('andar') ? ' is-winning' : ''}`}
+            aria-pressed={(stakes.andar ?? 0) > 0}
             disabled={!open}
             onClick={() => choose('andar')}
           >
-            ANDAR
+            <span className="spot-name">ANDAR</span>
+            <span className="spot-odds">{odds.andar}</span>
+            <StakeChip amount={stakes.andar ?? 0} />
           </button>
           <button
             type="button"
-            className="main-spot bahar"
-            aria-pressed={selected === 'bahar'}
+            className={`main-spot bahar${winning.includes('bahar') ? ' is-winning' : ''}`}
+            aria-pressed={(stakes.bahar ?? 0) > 0}
             disabled={!open}
             onClick={() => choose('bahar')}
           >
-            BAHAR
+            <span className="spot-name">BAHAR</span>
+            <span className="spot-odds">{odds.bahar}</span>
+            <StakeChip amount={stakes.bahar ?? 0} />
           </button>
         </div>
         <CountBadge count={cardCount} />
@@ -110,13 +122,14 @@ export default function BetBoard({ cardCount = 0, open = true, onPlaceStake, onC
             <button
               key={bet.id}
               type="button"
-              className={`early-spot ${bet.tone}`}
-              aria-pressed={selected === bet.id}
+              className={`early-spot ${bet.tone}${winning.includes(bet.id) ? ' is-winning' : ''}`}
+              aria-pressed={(stakes[bet.id] ?? 0) > 0}
               disabled={!open}
               onClick={() => choose(bet.id)}
             >
               <span className="spot-name">{bet.name}</span>
-              {bet.odds ? <span className="spot-odds">{bet.odds}</span> : null}
+              {odds[bet.id] ? <span className="spot-odds">{odds[bet.id]}</span> : null}
+              <StakeChip amount={stakes[bet.id] ?? 0} />
             </button>
           ))}
         </div>
@@ -137,18 +150,22 @@ export default function BetBoard({ cardCount = 0, open = true, onPlaceStake, onC
           </button>
         ))}
       </div>
+      <button type="button" className="reset-bet" disabled={!open || !hasStake} onClick={reset}>
+        Reset bet
+      </button>
       <div className="range-grid">
         {RANGE_BETS.map((bet) => (
           <button
             key={bet.id}
             type="button"
-            className="range-spot"
-            aria-pressed={selected === bet.id}
+            className={`range-spot${winning.includes(bet.id) ? ' is-winning' : ''}`}
+            aria-pressed={(stakes[bet.id] ?? 0) > 0}
             disabled={!open}
             onClick={() => choose(bet.id)}
           >
             <span className="spot-name">{bet.name}</span>
             <span className="spot-odds">{bet.odds}</span>
+            <StakeChip amount={stakes[bet.id] ?? 0} />
           </button>
         ))}
       </div>

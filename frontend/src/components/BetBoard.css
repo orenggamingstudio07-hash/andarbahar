@@ -34,16 +34,50 @@
 .main-spot,
 .early-spot,
 .range-spot {
+  position: relative;
   min-height: 2.75rem;
   cursor: pointer;
   font: inherit;
 }
 
+.stake-chip {
+  position: absolute;
+  bottom: 0.45cqw;
+  left: 50%;
+  z-index: 1;
+  min-width: 4.4cqw;
+  padding: 0.12cqw 0.75cqw;
+  border-radius: 999px;
+  background: radial-gradient(circle at 35% 30%, #fff6c4, #e2b44a 55%, #8d5a12);
+  color: #3a2504;
+  font-size: clamp(0.58rem, 2.5cqw, 0.8rem);
+  font-weight: 800;
+  line-height: 1.25;
+  pointer-events: none;
+  transform: translateX(-50%);
+  box-shadow: 0 0.15cqw 0.3cqw rgba(0, 0, 0, 0.35);
+}
+
 .main-spot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15cqw;
   border: 0;
   font-size: clamp(0.95rem, 5.1cqw, 1.7rem);
   font-weight: 700;
+}
+
+.main-spot .spot-name {
   letter-spacing: 0.16em;
+}
+
+.main-spot .spot-odds {
+  font-size: clamp(0.62rem, 2.7cqw, 0.88rem);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1;
 }
 
 .main-spot.andar {
@@ -141,6 +175,26 @@
     linear-gradient(180deg, #a41f2c, #6d121c);
 }
 
+.reset-bet {
+  display: block;
+  margin: 0 auto 1.15cqw;
+  padding: 0.35cqw 2.6cqw;
+  border: 0.28cqw solid #e2b44a;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.4);
+  color: #ffe7a3;
+  font: inherit;
+  font-size: clamp(0.66rem, 2.7cqw, 0.88rem);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+
+.reset-bet:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
 .range-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -180,7 +234,7 @@
   align-items: center;
   justify-content: center;
   gap: 1.15cqw;
-  margin: 1.7cqw 0 1.5cqw;
+  margin: 1.7cqw 0 0.8cqw;
   padding: 0.8cqw 0.4cqw 0;
 }
 
@@ -268,6 +322,11 @@
 
 .bet-board button[aria-pressed='true'] {
   outline: 0.42cqw solid #ffe08a;
+  outline-offset: 0.12cqw;
+}
+
+.bet-board button.is-winning {
+  outline: 0.42cqw solid #b6f5a8;
   outline-offset: 0.12cqw;
 }
 

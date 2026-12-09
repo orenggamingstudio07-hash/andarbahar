@@ -1,0 +1,143 @@
+{
+  "game": "Andar Bahar",
+  "rulebook_title": "Andar Bahar Game Rules",
+  "currency_reference": "INR",
+  "game_description": {
+    "text": "Andar Bahar is a simple card game originating from Southern India. There are two sides to bet on, known as Andar and Bahar. The first drawn card is placed in the middle, with the remainder being dealt with each side one at a time. The first side to match the middle card wins.",
+    "objective": "Predict whether Andar or Bahar will receive a card matching the rank of the Middle Card first."
+  },
+  "basic_game_rules": [
+    "There are two sides to bet on: Andar and Bahar.",
+    "The first drawn card is placed in the middle and is called the Middle Card.",
+    "The remaining cards are dealt one at a time to Andar and Bahar.",
+    "The first side to receive a card matching the rank of the Middle Card wins.",
+    "The Middle Card colour determines which side receives the first card.",
+    "If the Middle Card is Black, Andar is dealt first.",
+    "If the Middle Card is Red, Bahar is dealt first.",
+    "Cards are dealt alternately between Andar and Bahar until a matching rank is dealt."
+  ],
+  "main_bets": {
+    "description": "Bet on which side, Andar or Bahar, will receive a card matching the Middle Card first.",
+    "middle_card_black": {
+      "first_side_dealt": "Andar",
+      "payouts": {
+        "Andar": "1:0.9",
+        "Bahar": "1:1"
+      }
+    },
+    "middle_card_red": {
+      "first_side_dealt": "Bahar",
+      "payouts": {
+        "Andar": "1:1",
+        "Bahar": "1:0.9"
+      }
+    }
+  },
+  "first_card_bets": {
+    "description": "Bet on whether the first card dealt to Andar or Bahar will match the Middle Card.",
+    "middle_card_black": {
+      "payouts": {
+        "1st Andar": "1:15",
+        "1st Bahar": "1:15.5"
+      }
+    },
+    "middle_card_red": {
+      "payouts": {
+        "1st Andar": "1:15.5",
+        "1st Bahar": "1:15"
+      }
+    }
+  },
+  "first_3_side_bet": {
+    "description": "This bet uses the Middle Card and the first Andar and Bahar cards. Bet on whether these three cards form one of the listed poker hands.",
+    "cards_used": [
+      "Middle Card",
+      "First Andar card",
+      "First Bahar card"
+    ],
+    "hands": [
+      {
+        "rank": 1,
+        "hand_type": "Straight Flush",
+        "description": "A Straight with the same suit.",
+        "payout": "120"
+      },
+      {
+        "rank": 2,
+        "hand_type": "Straight",
+        "description": "Different suits, in consecutive order.",
+        "payout": "8"
+      },
+      {
+        "rank": 3,
+        "hand_type": "Flush",
+        "description": "Any 3 cards of the same suit.",
+        "payout": "5"
+      }
+    ]
+  },
+  "number_of_cards_side_bet": {
+    "description": "Predict how many cards will be dealt before a match is made.",
+    "payouts_from_dedicated_payouts_screen": [
+      {
+        "cards": "1-5",
+        "payout": "2.4"
+      },
+      {
+        "cards": "6-10",
+        "payout": "3.25"
+      },
+      {
+        "cards": "11-15",
+        "payout": "4.4"
+      },
+      {
+        "cards": "16-20",
+        "payout": "6.2"
+      },
+      {
+        "cards": "21-25",
+        "payout": "9"
+      },
+      {
+        "cards": "26-30",
+        "payout": "13.9"
+      },
+      {
+        "cards": "31-35",
+        "payout": "23.5"
+      },
+      {
+        "cards": "36-40",
+        "payout": "47"
+      },
+      {
+        "cards": "41_or_more",
+        "payout": "114"
+      }
+    ],
+    "additional_values_visible_on_overview_screen": [
+      {
+        "cards": "1-5",
+        "payout": "2.4"
+      },
+      {
+        "cards": "6-10",
+        "payout": "3.4"
+      },
+      {
+        "cards": "11-15",
+        "payout": "4.6"
+      },
+      {
+        "cards": "16-20",
+        "payout": "6.5"
+      }
+    ]
+  },
+  "malfunction_rule": "Malfunction voids all wins and plays.",
+  "source_notes": [
+    "The overview screenshot and the dedicated Payouts screenshot show different payout values for some number-of-cards ranges. Both sets are preserved above as shown; confirm which set is authoritative before configuring the game.",
+    "The screenshots display payout figures without explicitly defining whether the original stake is included in the payout."
+  ]
+}

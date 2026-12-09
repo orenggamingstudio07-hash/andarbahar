@@ -2,12 +2,15 @@ import { useEffect, useState } from 'react'
 import mandala from './assets/Ornate Crimson Damask Mandala.webp'
 import Header from './components/Header.jsx'
 import BetBoard from './components/BetBoard.jsx'
+import WinPopup from './components/WinPopup.jsx'
 import BackgroundSound, { BETTING_WINDOW_MS, NEXT_ROUND_DELAY_MS } from './components/BackgroundSound.jsx'
-import { dealGuestRound, formatInr, startGuestRound, startGuestSession } from './api/guestSession.js'
+import { dealGuestRound, formatInr, rememberSession, startGuestRound, startGuestSession } from './api/guestSession.js'
+import { firstSide, boardOdds, settleStakes, winningBetIds } from './game/rules.js'
 
 const DEAL_STEP_MS = 1200
 const PREVIEW_MS = 3000
 const RESULT_HOLD_MS = 5000
+const WIN_POPUP_DELAY_MS = 2000
 
 function App() {
   const [phase, setPhase] = useState('preview')
@@ -19,7 +22,8 @@ function App() {
   const [clearReady, setClearReady] = useState(false)
   const [dealt, setDealt] = useState(null)
   const [shown, setShown] = useState(0)
-  const [stake, setStake] = useState(0)
+  const [stakes, setStakes] = useState({})
+  const [showWinPopup, setShowWinPopup] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -36,9 +40,10 @@ function App() {
   }, [])
 
   useEffect(() => {
-    if (!session?.token) return undefined
+    const token = session?.token
+    if (!token) return undefined
     let cancelled = false
-    startGuestRound(session.token)
+    startGuestRound(token)
       .then((next) => {
         if (!cancelled) setRound(next)
       })
@@ -48,7 +53,7 @@ function App() {
     return () => {
       cancelled = true
     }
-  }, [session])
+  }, [session?.token])
 
   useEffect(() => {
     if (phase !== 'dealing' || !session?.token || !round?.roundId || round.status !== 'BEFORE_START') return undefined
@@ -79,14 +84,47 @@ function App() {
   }, [dealt])
 
   const walletBalance = session ? Number(session.wallet.balance) : 0
+  const totalStake = Object.values(stakes).reduce((sum, amount) => sum + amount, 0)
   const totalDealt = dealt ? dealt.andar.length + dealt.bahar.length : 0
-  const andarShown = dealt ? dealt.andar.slice(0, Math.ceil(shown / 2)) : []
-  const baharShown = dealt ? dealt.bahar.slice(0, Math.floor(shown / 2)) : []
+  const baharFirst = firstSide(round?.card?.suit) === 'BAHAR'
+  const andarShown = dealt ? dealt.andar.slice(0, baharFirst ? Math.floor(shown / 2) : Math.ceil(shown / 2)) : []
+  const baharShown = dealt ? dealt.bahar.slice(0, baharFirst ? Math.ceil(shown / 2) : Math.floor(shown / 2)) : []
   const matchedSide = dealt && shown >= totalDealt && totalDealt > 0 ? dealt.winner : null
+  const roundSettled = session?.settledRoundId === round?.roundId
+  const winAmount =
+    phase === 'result' && dealt?.roundId === round?.roundId && round?.card
+      ? settleStakes(stakes, round.card, dealt)
+      : 0
 
   useEffect(() => {
     if (phase === 'dealing' && matchedSide) setPhase('result')
   }, [phase, matchedSide])
+
+  useEffect(() => {
+    if (phase !== 'result' || !dealt || dealt.roundId !== round?.roundId || !round.card) return undefined
+    const returned = settleStakes(stakes, round.card, dealt)
+    setSession((current) => {
+      if (!current || current.settledRoundId === round.roundId) return current
+      const balance = Math.round((Number(current.wallet.balance) - totalStake + returned) * 100) / 100
+      const next = {
+        ...current,
+        settledRoundId: round.roundId,
+        wallet: { ...current.wallet, balance },
+      }
+      rememberSession(next)
+      return next
+    })
+    return undefined
+  }, [phase, dealt, round, stakes, totalStake])
+
+  useEffect(() => {
+    if (phase !== 'result' || winAmount <= 0) return undefined
+    const timer = window.setTimeout(() => setShowWinPopup(true), WIN_POPUP_DELAY_MS)
+    return () => {
+      window.clearTimeout(timer)
+      setShowWinPopup(false)
+    }
+  }, [phase, winAmount])
 
   useEffect(() => {
     if (phase !== 'result') return undefined
@@ -121,7 +159,13 @@ function App() {
     if (phase !== 'clear' || !clearReady || !pendingRound) return undefined
     setDealt(null)
     setShown(0)
-    setStake(0)
+    setStakes({})
+    setSession((current) => {
+      if (!current?.settledRoundId) return current
+      const next = { ...current, settledRoundId: null }
+      rememberSession(next)
+      return next
+    })
     setRound(pendingRound)
     setPendingRound(null)
     setClearReady(false)
@@ -155,10 +199,15 @@ function App() {
 
   const showResult = phase === 'dealing' || phase === 'result'
 
-  const placeStake = (amount) => {
-    if (!session || amount > walletBalance) return false
-    setStake(amount)
+  const placeStake = (id, amount) => {
+    if (!session || amount <= 0 || totalStake + amount > walletBalance) return false
+    setStakes((current) => ({ ...current, [id]: (current[id] ?? 0) + amount }))
     return true
+  }
+
+  const resetStakes = () => {
+    if (phase !== 'betting') return
+    setStakes({})
   }
 
   return (
@@ -171,7 +220,7 @@ function App() {
         />
         <Header
           name={session?.player.name ?? 'Guest'}
-          balance={session ? formatInr(walletBalance - stake) : '…'}
+          balance={session ? formatInr(roundSettled ? walletBalance : walletBalance - totalStake) : '…'}
           roundId={phase === 'clear' ? null : round?.roundId ?? null}
           secondsLeft={phase === 'betting' ? secondsLeft : null}
           windowCard={phase === 'clear' ? null : round?.card}
@@ -183,9 +232,13 @@ function App() {
           key={round?.roundId ?? 'pending'}
           open={phase === 'betting' && Boolean(session)}
           cardCount={showResult ? shown : 0}
+          stakes={stakes}
+          odds={boardOdds(round?.card?.suit)}
+          winning={phase === 'result' && dealt && round?.card ? winningBetIds(round.card, dealt) : []}
           onPlaceStake={placeStake}
-          onClearStake={() => setStake(0)}
+          onResetStakes={resetStakes}
         />
+        <WinPopup side={matchedSide} amount={showWinPopup ? winAmount : 0} />
         <BackgroundSound
           roundId={round?.roundId ?? null}
           bettingId={phase === 'betting' ? round?.roundId ?? null : null}

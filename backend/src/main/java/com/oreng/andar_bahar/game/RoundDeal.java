@@ -18,7 +18,7 @@ public final class RoundDeal {
 	public static Result play(PlayingCard middle, List<PlayingCard> shoe) {
 		List<PlayingCard> andar = new ArrayList<>();
 		List<PlayingCard> bahar = new ArrayList<>();
-		boolean toAndar = true;
+		boolean toAndar = !isRed(middle.suit());
 		for (PlayingCard card : shoe) {
 			if (toAndar) {
 				andar.add(card);
@@ -31,6 +31,10 @@ public final class RoundDeal {
 			toAndar = !toAndar;
 		}
 		throw new IllegalStateException("The shoe ended before a rank matched the middle card");
+	}
+
+	private static boolean isRed(String suit) {
+		return "hearts".equals(suit) || "diamonds".equals(suit);
 	}
 
 }

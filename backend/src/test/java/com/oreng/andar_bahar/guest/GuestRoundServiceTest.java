@@ -81,8 +81,11 @@ class GuestRoundServiceTest {
 
 		assertThat(dealt.status()).isEqualTo(GuestRound.STATUS_FINISHED);
 		assertThat(dealt.winner()).isIn(RoundDeal.ANDAR, RoundDeal.BAHAR);
-		assertThat(dealt.andar()).isNotEmpty();
-		assertThat(dealt.andar().size()).isBetween(dealt.bahar().size(), dealt.bahar().size() + 1);
+		boolean red = "hearts".equals(dealt.card().suit()) || "diamonds".equals(dealt.card().suit());
+		int lead = red ? dealt.bahar().size() : dealt.andar().size();
+		int chase = red ? dealt.andar().size() : dealt.bahar().size();
+		assertThat(lead).isPositive();
+		assertThat(lead).isBetween(chase, chase + 1);
 		GuestRoundResponse.Card last = RoundDeal.ANDAR.equals(dealt.winner())
 				? dealt.andar().getLast()
 				: dealt.bahar().getLast();

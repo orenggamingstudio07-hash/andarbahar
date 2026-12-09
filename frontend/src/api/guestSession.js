@@ -25,6 +25,10 @@ function readStoredSession() {
   }
 }
 
+export function rememberSession(session) {
+  sessionStorage.setItem(SESSION_KEY, JSON.stringify(session))
+}
+
 export function startGuestSession() {
   const stored = readStoredSession()
   if (stored?.token && stored.player && stored.wallet) return Promise.resolve(stored)
