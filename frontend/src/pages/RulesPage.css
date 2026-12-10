@@ -1,13 +1,19 @@
 .rules-page {
-  position: relative;
+  display: flex;
+  justify-content: center;
   min-height: 100dvh;
   overflow: auto;
   color: #f8f1df;
-  background: #4a1020;
+  background: #fff;
+}
+
+.rules-column {
+  position: relative;
+  min-height: 100dvh;
 }
 
 .rules-art {
-  position: fixed;
+  position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
@@ -18,8 +24,7 @@
 .rules-sheet {
   position: relative;
   z-index: 1;
-  width: min(40rem, calc(100% - 1.5rem));
-  margin: 0.75rem auto 2rem;
+  margin: 0.75rem 3% 1.5rem;
   padding: 1rem 1rem 1.5rem;
   border: 1px solid rgba(232, 200, 114, 0.55);
   border-radius: 1rem;
@@ -29,7 +34,7 @@
 
 .rules-top {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 1rem;
   margin-bottom: 1.25rem;
@@ -53,17 +58,23 @@
 }
 
 .rules-back {
+  display: flex;
   flex: 0 0 auto;
-  margin-top: 0.2rem;
-  padding: 0.55rem 0.8rem;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
   border: 1px solid rgba(232, 200, 114, 0.7);
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.25);
   color: #f8f1df;
-  font-size: 0.85rem;
-  font-weight: 600;
   text-decoration: none;
   cursor: pointer;
+}
+
+.rules-back svg {
+  width: 1.05rem;
+  height: 1.05rem;
 }
 
 .rules-back:hover {
@@ -92,8 +103,6 @@
 .rules-sheet li {
   margin: 0;
   color: #f8f1df;
-  font-size: 0.98rem;
-  line-height: 1.45;
 }
 
 .rules-sheet p + p,
@@ -119,7 +128,6 @@
 .rules-sheet table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.92rem;
 }
 
 .rules-sheet caption {
@@ -143,7 +151,6 @@
 
 .rules-sheet thead th {
   color: #e8c872;
-  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -176,17 +183,10 @@
 
 .rules-hands small {
   color: rgba(248, 241, 223, 0.78);
-  font-size: 0.82rem;
 }
 
 .rules-hands b {
   color: #e8c872;
-  font-size: 1rem;
   white-space: nowrap;
 }
 
-@media (max-width: 520px) {
-  .rules-top {
-    flex-direction: column;
-  }
-}

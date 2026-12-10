@@ -12,9 +12,12 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.oreng.andar_bahar.config.PlayMode;
 import com.oreng.andar_bahar.game.Deck;
 import com.oreng.andar_bahar.game.PlayingCard;
 import com.oreng.andar_bahar.game.RoundDeal;
+import com.oreng.andar_bahar.live.PlatformSession;
+import com.oreng.andar_bahar.live.PlatformSessionRepository;
 
 @Service
 public class GuestRoundService {
@@ -27,25 +30,40 @@ public class GuestRoundService {
 
 	private final GuestRoundRepository rounds;
 
+	private final PlatformSessionRepository platformSessions;
+
+	private final PlayMode playMode;
+
 	private final Random random;
 
 	@Autowired
-	public GuestRoundService(GameSessionRepository sessions, GuestRoundRepository rounds) {
-		this(sessions, rounds, new SecureRandom());
+	public GuestRoundService(
+			GameSessionRepository sessions,
+			GuestRoundRepository rounds,
+			PlatformSessionRepository platformSessions,
+			PlayMode playMode) {
+		this(sessions, rounds, platformSessions, playMode, new SecureRandom());
 	}
 
-	GuestRoundService(GameSessionRepository sessions, GuestRoundRepository rounds, Random random) {
+	GuestRoundService(
+			GameSessionRepository sessions,
+			GuestRoundRepository rounds,
+			PlatformSessionRepository platformSessions,
+			PlayMode playMode,
+			Random random) {
 		this.sessions = sessions;
 		this.rounds = rounds;
+		this.platformSessions = platformSessions;
+		this.playMode = playMode;
 		this.random = random;
 	}
 
 	public GuestRoundResponse open(String token) {
-		GameSession session = requireSession(token);
+		TableSession session = requireSession(token);
 		PlayingCard card = Deck.draw(random);
 		DuplicateKeyException lastConflict = null;
 		for (int attempt = 0; attempt < 5; attempt++) {
-			GuestRound round = GuestRound.beforeStart(session, card, nextRoundId());
+			GuestRound round = GuestRound.beforeStart(session.id(), session.playerId(), card, nextRoundId());
 			try {
 				return GuestRoundResponse.from(rounds.save(round));
 			} catch (DuplicateKeyException ex) {
@@ -56,10 +74,10 @@ public class GuestRoundService {
 	}
 
 	public GuestRoundResponse deal(String token, String roundId) {
-		GameSession session = requireSession(token);
+		TableSession session = requireSession(token);
 		GuestRound round = rounds.findById(roundId)
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-		if (!session.getId().equals(round.getSessionId())) {
+		if (!session.id().equals(round.getSessionId())) {
 			throw new ResponseStatusException(HttpStatus.NOT_FOUND);
 		}
 		if (GuestRound.STATUS_FINISHED.equals(round.getStatus())) {
@@ -73,12 +91,23 @@ public class GuestRoundService {
 		return GuestRoundResponse.from(rounds.save(round));
 	}
 
-	private GameSession requireSession(String token) {
+	private TableSession requireSession(String token) {
 		if (token == null || token.isBlank()) {
 			throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
 		}
-		return sessions.findByToken(token)
+		GameSession guest = sessions.findByToken(token).orElse(null);
+		if (guest != null) {
+			playMode.requireGuest();
+			return new TableSession(guest.getId(), guest.getPlayerId());
+		}
+		PlatformSession platform = platformSessions.findByToken(token)
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+		playMode.requireLive();
+		String playerId = platform.getUserId() != null ? platform.getUserId() : platform.getId();
+		return new TableSession(platform.getId(), playerId);
+	}
+
+	private record TableSession(String id, String playerId) {
 	}
 
 	private static List<GuestRound.CardFace> faces(List<PlayingCard> cards) {

@@ -7,7 +7,7 @@ import BackgroundSound, { BETTING_WINDOW_MS, NEXT_ROUND_DELAY_MS } from './compo
 import { dealGuestRound, fetchPlayMode, formatInr, rememberSession, startGuestRound, startGuestSession, startLiveSession, transferLive } from './api/guestSession.js'
 import { connectBetSocket, socketUrl } from './game/betSocket.js'
 import { exitGame } from './game/exitGame.js'
-import { missingLaunchFields, readLaunchParams } from './game/launch.js'
+import { missingLaunchFields, readLaunchParams, rememberLaunchSearch, storedLaunchSearch } from './game/launch.js'
 import { clearLiveRound, pendingLiveRound, rememberDebit, rememberWin } from './game/recovery.js'
 import { firstSide, boardOdds, settleStakes, winningBetIds } from './game/rules.js'
 
@@ -63,6 +63,7 @@ function App() {
   const [launchError, setLaunchError] = useState(null)
   const [walletNotice, setWalletNotice] = useState(null)
   const [tableClosed, setTableClosed] = useState(false)
+  const [musicOn, setMusicOn] = useState(() => sessionStorage.getItem('andar-bahar-music') !== 'off')
   const sessionRef = useRef(session)
   const roundRef = useRef(round)
   const liveWinSent = useRef(null)
@@ -99,9 +100,10 @@ function App() {
       .then((mode) => {
         if (cancelled) return null
         if (!mode.live) return startGuestSession()
-        const launch = readLaunchParams(window.location.search)
-        const missing = missingLaunchFields(launch)
-        if (missing.length) throw new Error('Open this game from the lobby')
+        const fromUrl = readLaunchParams(window.location.search)
+        const launch = missingLaunchFields(fromUrl).length ? readLaunchParams(storedLaunchSearch()) : fromUrl
+        if (missingLaunchFields(launch).length) throw new Error('Open this game from the lobby')
+        rememberLaunchSearch(missingLaunchFields(fromUrl).length ? storedLaunchSearch() : window.location.search)
         return startLiveSession(launch).then((session) => recoverLiveRound(session))
       })
       .then((next) => {
@@ -138,7 +140,7 @@ function App() {
 
   useEffect(() => {
     const token = session?.token
-    if (!token || session.player?.guest === false) return undefined
+    if (!token) return undefined
     let cancelled = false
     startGuestRound(token)
       .then((next) => {
@@ -275,7 +277,7 @@ function App() {
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [phase, session])
+  }, [phase, session?.token])
 
   useEffect(() => {
     if (phase !== 'clear' || !clearReady || !pendingRound) return undefined
@@ -285,7 +287,7 @@ function App() {
     setSession((current) => {
       if (!current?.settledRoundId) return current
       const next = { ...current, settledRoundId: null }
-      rememberSession(next)
+      if (current.player?.guest !== false) rememberSession(next)
       return next
     })
     setRound(pendingRound)
@@ -389,6 +391,14 @@ function App() {
           notice={walletNotice}
           closeUrl={session?.closeUrl ?? null}
           onExit={() => exitGame(session?.closeUrl)}
+          musicOn={musicOn}
+          onToggleMusic={() => {
+            setMusicOn((on) => {
+              const next = !on
+              sessionStorage.setItem('andar-bahar-music', next ? 'on' : 'off')
+              return next
+            })
+          }}
           roundId={phase === 'clear' ? null : round?.roundId ?? null}
           secondsLeft={phase === 'betting' ? secondsLeft : null}
           windowCard={phase === 'clear' ? null : round?.card}
@@ -409,6 +419,7 @@ function App() {
         />
         <WinPopup side={matchedSide} amount={showWinPopup ? winAmount : 0} />
         <BackgroundSound
+          musicOn={musicOn}
           roundId={round?.roundId ?? null}
           bettingId={phase === 'betting' ? round?.roundId ?? null : null}
           winner={phase === 'result' ? matchedSide : null}

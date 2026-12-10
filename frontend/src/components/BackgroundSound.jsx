@@ -16,7 +16,7 @@ const WIN_CLIPS = {
   BAHAR: baharWins,
 }
 
-export default function BackgroundSound({ roundId, bettingId, winner, onBettingStarted, onBettingClosed, onWinSoundEnded }) {
+export default function BackgroundSound({ musicOn = true, roundId, bettingId, winner, onBettingStarted, onBettingClosed, onWinSoundEnded }) {
   const musicRef = useRef(null)
   const voiceRef = useRef(null)
   const onStartedRef = useRef(onBettingStarted)
@@ -26,6 +26,8 @@ export default function BackgroundSound({ roundId, bettingId, winner, onBettingS
   const playVoiceRef = useRef(null)
   const seenRoundRef = useRef(null)
   const heardWinRef = useRef(null)
+  const musicOnRef = useRef(musicOn)
+  musicOnRef.current = musicOn
 
   useEffect(() => {
     onStartedRef.current = onBettingStarted
@@ -87,6 +89,7 @@ export default function BackgroundSound({ roundId, bettingId, winner, onBettingS
     }
 
     const startMusic = () => {
+      if (!musicOnRef.current) return
       const playing = music.play()
       if (playing) playing.catch(() => {})
     }
@@ -114,6 +117,18 @@ export default function BackgroundSound({ roundId, bettingId, winner, onBettingS
       voice.pause()
     }
   }, [])
+
+  useEffect(() => {
+    const music = musicRef.current
+    if (!music) return undefined
+    if (!musicOn) {
+      music.pause()
+      return undefined
+    }
+    const playing = music.play()
+    if (playing) playing.catch(() => {})
+    return undefined
+  }, [musicOn])
 
   useEffect(() => {
     if (!bettingId) return undefined

@@ -11,3 +11,13 @@ body,
 #root {
   width: 100%;
 }
+
+:root {
+  --page-width: calc(100dvh * 941 / 1672);
+}
+
+.page-column {
+  width: 100%;
+  max-width: var(--page-width);
+  min-width: 0;
+}

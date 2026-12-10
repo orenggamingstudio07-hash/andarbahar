@@ -38,10 +38,14 @@ public class GuestRound {
 	private Instant createdAt;
 
 	public static GuestRound beforeStart(GameSession session, PlayingCard card, String roundId) {
+		return beforeStart(session.getId(), session.getPlayerId(), card, roundId);
+	}
+
+	public static GuestRound beforeStart(String sessionId, String playerId, PlayingCard card, String roundId) {
 		GuestRound round = new GuestRound();
 		round.id = roundId;
-		round.sessionId = session.getId();
-		round.playerId = session.getPlayerId();
+		round.sessionId = sessionId;
+		round.playerId = playerId;
 		round.status = STATUS_BEFORE_START;
 		round.rank = card.rank();
 		round.suit = card.suit();

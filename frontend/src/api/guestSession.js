@@ -130,7 +130,7 @@ export function startGuestRound(token) {
     },
   })
     .then(async (response) => {
-      if (!response.ok) throw new Error('Guest round was not created')
+      if (!response.ok) throw new Error('Round was not created')
       return response.json()
     })
     .finally(() => {
@@ -160,7 +160,7 @@ export function dealGuestRound(token, roundId) {
     },
   })
     .then(async (response) => {
-      if (!response.ok) throw new Error('Guest round was not dealt')
+      if (!response.ok) throw new Error('Round was not dealt')
       return response.json()
     })
     .finally(() => {

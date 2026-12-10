@@ -14,10 +14,14 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.oreng.andar_bahar.config.PlayMode;
 import com.oreng.andar_bahar.game.Deck;
 import com.oreng.andar_bahar.game.RoundDeal;
+import com.oreng.andar_bahar.live.PlatformSession;
+import com.oreng.andar_bahar.live.PlatformSessionRepository;
 
 @ExtendWith(MockitoExtension.class)
 class GuestRoundServiceTest {
@@ -29,7 +33,14 @@ class GuestRoundServiceTest {
 	private GuestRoundRepository rounds;
 
 	@Mock
+	private PlatformSessionRepository platformSessions;
+
+	@Mock
 	private Random random;
+
+	private GuestRoundService service(String mode) {
+		return new GuestRoundService(sessions, rounds, platformSessions, new PlayMode(mode), random);
+	}
 
 	@Test
 	void openDrawsADeckCardAndKeepsTheRoundBeforeStart() {
@@ -39,7 +50,7 @@ class GuestRoundServiceTest {
 		when(random.nextInt(anyInt())).thenReturn(0);
 		when(rounds.save(any(GuestRound.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-		GuestRoundService guestRounds = new GuestRoundService(sessions, rounds, random);
+		GuestRoundService guestRounds = service("guest");
 		GuestRoundResponse response = guestRounds.open("token-1");
 
 		assertThat(response.roundId()).isEqualTo("AAAAAA");
@@ -53,7 +64,8 @@ class GuestRoundServiceTest {
 	@Test
 	void openRejectsAnUnknownGuestToken() {
 		when(sessions.findByToken("missing")).thenReturn(Optional.empty());
-		GuestRoundService guestRounds = new GuestRoundService(sessions, rounds, random);
+		when(platformSessions.findByToken("missing")).thenReturn(Optional.empty());
+		GuestRoundService guestRounds = service("guest");
 
 		assertThatThrownBy(() -> guestRounds.open("missing"))
 				.isInstanceOf(ResponseStatusException.class)
@@ -74,7 +86,7 @@ class GuestRoundServiceTest {
 		});
 		when(rounds.findById("AAAAAA")).thenAnswer(invocation -> Optional.ofNullable(stored[0]));
 
-		GuestRoundService guestRounds = new GuestRoundService(sessions, rounds, random);
+		GuestRoundService guestRounds = service("guest");
 		GuestRoundResponse opened = guestRounds.open("token-1");
 		GuestRoundResponse dealt = guestRounds.deal("token-1", opened.roundId());
 		GuestRoundResponse again = guestRounds.deal("token-1", opened.roundId());
@@ -94,6 +106,35 @@ class GuestRoundServiceTest {
 		assertThat(dealt.bahar()).noneMatch(card -> card.rank().equals(dealt.card().rank()) && card != last);
 		assertThat(again.andar()).containsExactlyElementsOf(dealt.andar());
 		assertThat(again.bahar()).containsExactlyElementsOf(dealt.bahar());
+	}
+
+	@Test
+	void openStartsARoundForALivePlatformSession() {
+		PlatformSession platform = new PlatformSession();
+		ReflectionTestUtils.setField(platform, "id", "plat-1");
+		platform.setUserId("user-9");
+		when(sessions.findByToken("live-token")).thenReturn(Optional.empty());
+		when(platformSessions.findByToken("live-token")).thenReturn(Optional.of(platform));
+		when(random.nextInt(anyInt())).thenReturn(0);
+		when(rounds.save(any(GuestRound.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+		GuestRoundResponse response = service("live").open("live-token");
+
+		assertThat(response.status()).isEqualTo(GuestRound.STATUS_BEFORE_START);
+		assertThat(response.roundId()).isEqualTo("AAAAAA");
+		assertThat(response.card()).isNotNull();
+	}
+
+	@Test
+	void liveModeRefusesAGuestToken() {
+		GameSession session = GameSession.start("player-1");
+		session.setId("session-1");
+		when(sessions.findByToken("token-1")).thenReturn(Optional.of(session));
+
+		assertThatThrownBy(() -> service("live").open("token-1"))
+				.isInstanceOf(ResponseStatusException.class)
+				.extracting(ex -> ((ResponseStatusException) ex).getStatusCode())
+				.isEqualTo(HttpStatus.FORBIDDEN);
 	}
 
 }

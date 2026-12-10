@@ -1,26 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { CHARACTERS, initialCharacter, rememberCharacter } from '../game/characters.js'
+import { tableSearch } from '../game/launch.js'
 import plaque from '../assets/Ornate Gold Plaque Frame.webp'
 import Card from './Card.jsx'
-
-function ProfileIcon() {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      fill="none"
-      viewBox="0 0 24 24"
-      strokeWidth="1.5"
-      stroke="currentColor"
-      aria-hidden="true"
-    >
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z"
-      />
-    </svg>
-  )
-}
 
 function MenuIcon() {
   return (
@@ -98,19 +81,28 @@ export default function Header({
   closeUrl = null,
   onExit,
   notice = null,
+  musicOn = true,
+  onToggleMusic,
 }) {
   const [menuOpen, setMenuOpen] = useState(false)
+  const [charactersOpen, setCharactersOpen] = useState(false)
+  const [characterId, setCharacterId] = useState(initialCharacter)
   const menuRef = useRef(null)
+  const profileRef = useRef(null)
   const menuId = useId()
+  const characterMenuId = useId()
+  const character = CHARACTERS.find((item) => item.id === characterId) ?? CHARACTERS[0]
 
   useEffect(() => {
-    if (!menuOpen) return undefined
-    const close = () => setMenuOpen(false)
+    if (!menuOpen && !charactersOpen) return undefined
     const onKey = (event) => {
-      if (event.key === 'Escape') close()
+      if (event.key !== 'Escape') return
+      setMenuOpen(false)
+      setCharactersOpen(false)
     }
     const onPointer = (event) => {
-      if (!menuRef.current?.contains(event.target)) close()
+      if (menuOpen && !menuRef.current?.contains(event.target)) setMenuOpen(false)
+      if (charactersOpen && !profileRef.current?.contains(event.target)) setCharactersOpen(false)
     }
     document.addEventListener('keydown', onKey)
     document.addEventListener('pointerdown', onPointer)
@@ -118,15 +110,46 @@ export default function Header({
       document.removeEventListener('keydown', onKey)
       document.removeEventListener('pointerdown', onPointer)
     }
-  }, [menuOpen])
+  }, [menuOpen, charactersOpen])
 
   return (
     <header className="game-header">
       <div className="player-bar">
         <div className="player-id">
-          <button type="button" aria-label="Profile" className="icon-btn profile">
-            <ProfileIcon />
-          </button>
+          <div className="profile-wrap" ref={profileRef}>
+            <button
+              type="button"
+              aria-label={`${character.name}. Choose a character`}
+              aria-expanded={charactersOpen}
+              aria-controls={characterMenuId}
+              className="icon-btn profile"
+              onClick={() => {
+                setCharactersOpen((open) => !open)
+                setMenuOpen(false)
+              }}
+            >
+              <img src={character.src} alt="" />
+            </button>
+            {charactersOpen ? (
+              <div id={characterMenuId} className="character-menu" role="group" aria-label="Characters">
+                {CHARACTERS.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-label={item.name}
+                    aria-pressed={item.id === character.id}
+                    onClick={() => {
+                      setCharacterId(item.id)
+                      rememberCharacter(item.id)
+                      setCharactersOpen(false)
+                    }}
+                  >
+                    <img src={item.src} alt="" />
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </div>
           <div className="player-copy">
             <span className="player-name">{name}</span>
             <span className="player-balance">{balance}</span>
@@ -140,15 +163,21 @@ export default function Header({
             aria-expanded={menuOpen}
             aria-controls={menuId}
             className="icon-btn"
-            onClick={() => setMenuOpen((open) => !open)}
+            onClick={() => {
+              setMenuOpen((open) => !open)
+              setCharactersOpen(false)
+            }}
           >
             <MenuIcon />
           </button>
           {menuOpen ? (
             <div id={menuId} className="table-menu" role="menu">
-              <Link role="menuitem" to="/rules" onClick={() => setMenuOpen(false)}>
+              <Link role="menuitem" to={`/rules${tableSearch()}`} onClick={() => setMenuOpen(false)}>
                 Rules
               </Link>
+              <button type="button" role="menuitem" onClick={() => { onToggleMusic?.(); setMenuOpen(false) }}>
+                {musicOn ? 'Music off' : 'Music on'}
+              </button>
               {closeUrl ? (
                 <button type="button" role="menuitem" onClick={onExit}>
                   Exit

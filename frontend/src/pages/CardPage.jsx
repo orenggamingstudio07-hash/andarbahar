@@ -4,14 +4,15 @@ import { DECK, SUITS, SUIT_NAME } from '../game/deck.js'
 
 export default function CardPage() {
   return (
-    <main className="h-dvh overflow-auto bg-[#0d2f70] px-4 py-6 text-white">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
+    <main className="flex min-h-dvh justify-center overflow-auto bg-[#0d2f70] text-white">
+      <div className="page-column px-4 py-6">
+      <div className="flex items-center justify-between gap-4">
         <h1 className="text-2xl font-semibold">Cards</h1>
         <Link to="/" className="text-sm underline underline-offset-4">
           Home
         </Link>
       </div>
-      <div className="mx-auto mt-6 flex max-w-6xl flex-col gap-8">
+      <div className="mt-6 flex flex-col gap-8">
         {SUITS.map((suit) => (
           <section key={suit}>
             <h2 className="mb-3 text-lg font-medium">{SUIT_NAME[suit]}</h2>
@@ -22,6 +23,7 @@ export default function CardPage() {
             </div>
           </section>
         ))}
+      </div>
       </div>
     </main>
   )

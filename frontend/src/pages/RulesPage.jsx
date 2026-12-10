@@ -1,7 +1,22 @@
 import { Link } from 'react-router-dom'
+import { tableSearch } from '../game/launch.js'
 import mandala from '../assets/Ornate Crimson Damask Mandala.webp'
 import { CARD_RANGES, formatOdds } from '../game/rules.js'
 import './RulesPage.css'
+
+function BackIcon() {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 1024 1024"
+      fill="currentColor"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="M449.4336 895.7952c-13.1072 0-26.2144-5.0176-36.2496-14.9504L80.6912 548.2496a51.23072 51.23072 0 0 1 0-72.3968 51.23072 51.23072 0 0 1 72.3968 0l332.5952 332.5952a51.23072 51.23072 0 0 1 0 72.3968 50.9952 50.9952 0 0 1-36.2496 14.9504zM116.8384 563.2c-13.1072 0-26.2144-5.0176-36.2496-14.9504a51.23072 51.23072 0 0 1 0-72.3968l332.5952-332.5952a51.23072 51.23072 0 0 1 72.3968 0 51.23072 51.23072 0 0 1 0 72.3968L153.088 548.2496A50.9952 50.9952 0 0 1 116.8384 563.2zM907.1616 563.2H116.8384c-28.2624 0-51.2-22.9376-51.2-51.2s22.9376-51.2 51.2-51.2h790.3232c28.2624 0 51.2 22.9376 51.2 51.2s-22.9376 51.2-51.2 51.2z" />
+    </svg>
+  )
+}
 
 const MAIN_BETS = [
   { middle: 'Black', first: 'Andar', andar: '1:0.9', bahar: '1:1' },
@@ -22,15 +37,16 @@ const FIRST_THREE = [
 export default function RulesPage() {
   return (
     <main className="rules-page">
+      <div className="page-column rules-column">
       <img src={mandala} alt="" className="rules-art" />
-      <div className="rules-sheet">
+      <div className="rules-sheet text-xs">
         <header className="rules-top">
           <div>
             <p className="rules-kicker">Andar Bahar</p>
             <h1>Game rules</h1>
           </div>
-          <Link to="/" className="rules-back">
-            Back to the table
+          <Link to={`/${tableSearch()}`} className="rules-back" aria-label="Back to the table">
+            <BackIcon />
           </Link>
         </header>
 
@@ -143,6 +159,7 @@ export default function RulesPage() {
           <p>A quote of 1:X pays X as profit for every 1 staked, and the stake is returned as well. A ₹10 bet at 1:0.9 returns ₹19.</p>
           <p>Malfunction voids all wins and plays.</p>
         </section>
+      </div>
       </div>
     </main>
   )
