@@ -5,7 +5,7 @@
   width: auto;
   margin: 0 1.6% 1.2%;
   container-type: inline-size;
-  font-family: Georgia, 'Iowan Old Style', Palatino, serif;
+  font-family: Poppins, sans-serif;
   color: #fff;
 }
 
@@ -274,7 +274,7 @@
   border-radius: 50%;
   background: radial-gradient(circle at 34% 28%, var(--coin-hi), var(--coin) 46%, var(--coin-lo));
   color: var(--coin-ink);
-  font-family: system-ui, sans-serif;
+  font-family: Poppins, sans-serif;
   font-size: clamp(0.55rem, 2.35cqw, 0.82rem);
   font-weight: 800;
   letter-spacing: -0.03em;

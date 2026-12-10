@@ -327,6 +327,8 @@
   position: absolute;
   inset: 0;
   overflow: hidden;
+  /* Matches a dealt card (about 21cqw wide, 5:7). Keeps the stack rounded once it slides past three cards. */
+  border-radius: 1.68cqw / 2.35cqw;
 }
 
 .deal-stack {
@@ -365,7 +367,10 @@
 .playing-card.dealt {
   position: relative;
   width: 100%;
+  overflow: hidden;
   font-size: 4cqw;
+  /* Lengths, not a percentage, so the corner stays round on the stacked Andar and Bahar cards. */
+  border-radius: 1.7cqw / 2.4cqw;
   box-shadow: 0 0.4cqw 1cqw rgba(0, 0, 0, 0.28);
 }
 
@@ -415,6 +420,59 @@
   box-shadow: none;
 }
 
+.middle-reel {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 0;
+  width: 52cqw;
+  aspect-ratio: 5 / 7;
+  overflow: hidden;
+  transform: translate(-50%, -50%);
+  border-radius: 8%;
+  pointer-events: none;
+}
+
+.middle-reel canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.middle-reel-strip {
+  display: flex;
+  flex-direction: column;
+  animation: middle-reel-spin var(--reel-ms, 2.6s) linear forwards;
+}
+
+.middle-reel-strip .playing-card {
+  width: 100%;
+  font-size: 10.4cqw;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+@keyframes middle-reel-spin {
+  0% {
+    transform: translateY(0);
+  }
+
+  58% {
+    transform: translateY(calc(-100% * (var(--reel-count) - 6) / var(--reel-count)));
+  }
+
+  100% {
+    transform: translateY(calc(-100% * (var(--reel-count) - 1) / var(--reel-count)));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .middle-reel-strip {
+    animation: none;
+    transform: translateY(calc(-100% * (var(--reel-count) - 1) / var(--reel-count)));
+  }
+}
+
 .playing-card .face {
   position: absolute;
   inset: 5%;
@@ -428,7 +486,7 @@
   flex-direction: column;
   align-items: center;
   line-height: 1;
-  font-family: Georgia, 'Iowan Old Style', Palatino, serif;
+  font-family: Poppins, sans-serif;
   font-weight: 700;
   z-index: 1;
 }

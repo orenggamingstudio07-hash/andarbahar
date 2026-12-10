@@ -349,6 +349,12 @@ function App() {
           roundId={phase === 'clear' ? null : round?.roundId ?? null}
           secondsLeft={phase === 'betting' ? secondsLeft : null}
           windowCard={phase === 'clear' ? null : round?.card}
+          phase={phase}
+          spinMs={
+            phase === 'preview' && round?.bettingOpensAt
+              ? Math.max(0, Date.parse(round.bettingOpensAt) - (Date.now() + clockSkew.current))
+              : 0
+          }
           andar={showResult ? andarShown : []}
           bahar={showResult ? baharShown : []}
           matchedSide={phase === 'result' ? matchedSide : null}

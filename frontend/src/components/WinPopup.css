@@ -23,7 +23,7 @@
 .win-popup-title {
   margin: 0;
   color: #ffe7a3;
-  font-family: Georgia, 'Iowan Old Style', Palatino, serif;
+  font-family: Poppins, sans-serif;
   font-size: clamp(0.72rem, 3.4cqw, 0.95rem);
   font-weight: 700;
   letter-spacing: 0.14em;
@@ -34,7 +34,7 @@
 .win-popup-amount {
   margin: 0.2rem 0 0;
   color: #fff6c8;
-  font-family: Georgia, 'Iowan Old Style', Palatino, serif;
+  font-family: Poppins, sans-serif;
   font-size: clamp(1.15rem, 6.5cqw, 1.7rem);
   font-weight: 800;
   line-height: 1.15;

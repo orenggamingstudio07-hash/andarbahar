@@ -105,8 +105,18 @@ export default function BackgroundSound({ musicOn = true, roundId, bettingId, cl
       if (music.paused) startMusic()
     }
 
+    const spinStart = () => {
+      if (musicOnRef.current) music.volume = DUCKED_VOLUME
+    }
+    const spinEnd = () => {
+      if (!musicOnRef.current || !voice.paused) return
+      music.volume = MUSIC_VOLUME
+    }
+
     voice.addEventListener('play', duck)
     voice.addEventListener('ended', restore)
+    window.addEventListener('andar-bahar-spin-start', spinStart)
+    window.addEventListener('andar-bahar-spin-end', spinEnd)
     startMusic()
     window.addEventListener('pointerdown', resume)
     window.addEventListener('keydown', resume)
@@ -118,6 +128,8 @@ export default function BackgroundSound({ musicOn = true, roundId, bettingId, cl
       window.clearTimeout(timer)
       window.removeEventListener('pointerdown', resume)
       window.removeEventListener('keydown', resume)
+      window.removeEventListener('andar-bahar-spin-start', spinStart)
+      window.removeEventListener('andar-bahar-spin-end', spinEnd)
       voice.removeEventListener('play', duck)
       voice.removeEventListener('ended', restore)
       music.pause()

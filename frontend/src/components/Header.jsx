@@ -1,10 +1,115 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { EllipsisVertical, History, LogOut, ScrollText, Volume2, VolumeX, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { CHARACTERS, initialCharacter, rememberCharacter } from '../game/characters.js'
+import { RANKS, SUITS, cardName, isRedSuit } from '../game/deck.js'
+import MiddleCardStage from './MiddleCardStage.jsx'
 import { tableSearch } from '../game/launch.js'
 import plaque from '../assets/Ornate Gold Plaque Frame.webp'
+import spinSound from '../assets/card-spin.wav'
 import Card from './Card.jsx'
+
+const REEL_LENGTH = 22
+const SPIN_SOUND_MS = 2600
+
+function reelCards(card, roundId) {
+  let seed = 2166136261
+  const key = String(roundId ?? '')
+  for (let i = 0; i < key.length; i += 1) seed = Math.imul(seed ^ key.charCodeAt(i), 16777619)
+  const next = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return seed
+  }
+  const cards = []
+  for (let i = 0; i < REEL_LENGTH - 1; i += 1) {
+    cards.push({
+      id: `${roundId}-reel-${i}`,
+      rank: RANKS[next() % RANKS.length],
+      suit: SUITS[next() % SUITS.length],
+    })
+  }
+  cards.push({ id: `${roundId}-reel-land`, rank: card.rank, suit: card.suit })
+  return cards
+}
+
+function MiddleReel({ card, roundId, phase, spinMs }) {
+  const reduce = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)[0]
+  const [webglFailed, setWebglFailed] = useState(false)
+  const spinFor = useRef({ roundId: null, ms: 0 })
+  if (spinFor.current.roundId !== roundId) {
+    spinFor.current = {
+      roundId,
+      ms: spinMs >= 900 ? Math.min(2600, Math.max(700, spinMs - 280)) : 0,
+    }
+  }
+  const spinning = phase === 'preview' && spinFor.current.ms > 0 && !reduce
+  const cards = useMemo(() => reelCards(card, roundId), [card, roundId])
+
+  useEffect(() => {
+    if (!spinning) return undefined
+    const audio = new Audio(spinSound)
+    const ms = spinFor.current.ms
+    let alive = true
+    audio.volume = 0.72
+    audio.preservesPitch = false
+    audio.webkitPreservesPitch = false
+    audio.playbackRate = SPIN_SOUND_MS / ms
+    const start = () => window.dispatchEvent(new Event('andar-bahar-spin-start'))
+    const finish = () => window.dispatchEvent(new Event('andar-bahar-spin-end'))
+    const tryPlay = () => {
+      if (!alive || (audio.currentTime > 0 && !audio.paused)) return
+      audio.play().then(() => {
+        if (!alive) {
+          audio.pause()
+          return
+        }
+        window.removeEventListener('pointerdown', retry)
+        start()
+      }).catch(() => {})
+    }
+    const retry = () => tryPlay()
+    tryPlay()
+    window.addEventListener('pointerdown', retry)
+    audio.addEventListener('ended', finish)
+    return () => {
+      alive = false
+      window.removeEventListener('pointerdown', retry)
+      audio.removeEventListener('ended', finish)
+      audio.pause()
+      finish()
+    }
+  }, [roundId, spinning])
+
+  const label = spinning
+    ? 'Shuffling the middle card'
+    : cardName(card.rank, card.suit, isRedSuit(card.suit) ? 'red' : 'black')
+
+  if (webglFailed) {
+    if (!spinning) return <Card rank={card.rank} suit={card.suit} className="in-window" />
+    return (
+      <div className="middle-reel" aria-hidden="true">
+        <div
+          className="middle-reel-strip"
+          style={{ '--reel-count': cards.length, '--reel-ms': `${spinFor.current.ms}ms` }}
+        >
+          {cards.map((item) => (
+            <Card key={item.id} rank={item.rank} suit={item.suit} />
+          ))}
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <MiddleCardStage
+      cards={spinning ? cards : [{ id: `${roundId}-shown`, rank: card.rank, suit: card.suit }]}
+      spinning={spinning}
+      durationMs={spinFor.current.ms}
+      label={label}
+      onFail={() => setWebglFailed(true)}
+    />
+  )
+}
 
 function DealSide({ side, cards, matched }) {
   const shift = Math.max(0, cards.length - 3)
@@ -57,6 +162,8 @@ export default function Header({
   roundId = null,
   secondsLeft = null,
   windowCard = null,
+  phase = 'betting',
+  spinMs = 0,
   andar = [],
   bahar = [],
   matchedSide = null,
@@ -191,7 +298,7 @@ export default function Header({
         ) : null}
         <img src={plaque} alt="" className="relative z-10 block h-auto w-full" />
         {windowCard ? (
-          <Card rank={windowCard.rank} suit={windowCard.suit} className="in-window" />
+          <MiddleReel card={windowCard} roundId={roundId} phase={phase} spinMs={spinMs} />
         ) : null}
       </div>
       <DealSide side="bahar" cards={bahar} matched={matchedSide === 'BAHAR'} />

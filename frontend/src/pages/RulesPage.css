@@ -51,7 +51,7 @@
 
 .rules-sheet h1 {
   margin: 0.15rem 0 0;
-  font-family: Palatino, "Palatino Linotype", Georgia, serif;
+  font-family: Poppins, sans-serif;
   font-size: 1.125rem;
   font-weight: 600;
   line-height: 1.2;
@@ -94,7 +94,7 @@
 .rules-sheet h2 {
   margin: 0 0 0.45rem;
   color: #e8c872;
-  font-family: Palatino, "Palatino Linotype", Georgia, serif;
+  font-family: Poppins, sans-serif;
   font-size: 0.875rem;
   font-weight: 600;
 }
