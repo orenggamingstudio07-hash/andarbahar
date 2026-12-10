@@ -211,13 +211,9 @@ function App() {
   }
 
   return (
-    <div className="flex h-dvh w-full items-end justify-center overflow-hidden bg-white">
-      <div className="relative h-dvh w-fit max-w-full" data-round-phase={phase}>
-        <img
-          src={mandala}
-          alt="Crimson damask mandala"
-          className="block h-dvh w-auto max-w-full object-contain object-bottom"
-        />
+    <div className="table-page">
+      <div className="stage" data-round-phase={phase}>
+        <img src={mandala} alt="Crimson damask mandala" className="table-art" />
         <Header
           name={session?.player.name ?? 'Guest'}
           balance={session ? formatInr(roundSettled ? walletBalance : walletBalance - totalStake) : '…'}
@@ -235,6 +231,7 @@ function App() {
           stakes={stakes}
           odds={boardOdds(round?.card?.suit)}
           winning={phase === 'result' && dealt && round?.card ? winningBetIds(round.card, dealt) : []}
+          winner={phase === 'result' ? matchedSide : null}
           onPlaceStake={placeStake}
           onResetStakes={resetStakes}
         />

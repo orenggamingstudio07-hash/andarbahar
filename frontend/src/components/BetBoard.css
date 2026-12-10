@@ -1,9 +1,9 @@
 .bet-board {
-  position: absolute;
+  position: relative;
   z-index: 20;
-  right: 1.6%;
-  bottom: 1.1%;
-  left: 1.6%;
+  flex: 0 0 auto;
+  width: auto;
+  margin: 0 1.6% 1.2%;
   container-type: inline-size;
   font-family: Georgia, 'Iowan Old Style', Palatino, serif;
   color: #fff;
@@ -35,7 +35,7 @@
 .early-spot,
 .range-spot {
   position: relative;
-  min-height: 2.75rem;
+  min-height: 0;
   cursor: pointer;
   font: inherit;
 }
@@ -50,7 +50,7 @@
   border-radius: 999px;
   background: radial-gradient(circle at 35% 30%, #fff6c4, #e2b44a 55%, #8d5a12);
   color: #3a2504;
-  font-size: clamp(0.58rem, 2.5cqw, 0.8rem);
+  font-size: clamp(0.55rem, 2.6cqw, 0.85rem);
   font-weight: 800;
   line-height: 1.25;
   pointer-events: none;
@@ -65,7 +65,7 @@
   justify-content: center;
   gap: 0.15cqw;
   border: 0;
-  font-size: clamp(0.95rem, 5.1cqw, 1.7rem);
+  font-size: clamp(0.8rem, 4.8cqw, 1.65rem);
   font-weight: 700;
 }
 
@@ -244,7 +244,7 @@
   --coin-lo: #16388f;
   --coin-ink: #fff;
   position: relative;
-  width: 11.6cqw;
+  width: 11.2cqw;
   aspect-ratio: 1;
   flex: 0 0 auto;
   padding: 0;
@@ -325,9 +325,35 @@
   outline-offset: 0.12cqw;
 }
 
-.bet-board button.is-winning {
-  outline: 0.42cqw solid #b6f5a8;
-  outline-offset: 0.12cqw;
+.bet-board button.is-winning,
+.bet-board button.is-winning[aria-pressed='true'] {
+  outline: none;
+  box-shadow: none;
+  animation: side-win 1.15s ease-in-out infinite;
+}
+
+.bet-board.is-closed button.is-winning,
+.bet-board.is-closed button.is-winning:hover,
+.bet-board.is-closed button.is-winning:active {
+  animation: side-win 1.15s ease-in-out infinite;
+}
+
+@keyframes side-win {
+  0%,
+  100% {
+    filter: brightness(1) saturate(1);
+  }
+  50% {
+    filter: brightness(1.38) saturate(1.28);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bet-board button.is-winning,
+  .bet-board button.is-winning[aria-pressed='true'] {
+    animation: none;
+    filter: brightness(1.2) saturate(1.15);
+  }
 }
 
 .bet-board button:focus-visible {

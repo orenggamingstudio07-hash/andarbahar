@@ -9,7 +9,6 @@ function ProfileIcon() {
       viewBox="0 0 24 24"
       strokeWidth="1.5"
       stroke="currentColor"
-      className="size-6"
       aria-hidden="true"
     >
       <path
@@ -29,7 +28,6 @@ function MenuIcon() {
       viewBox="0 0 24 24"
       strokeWidth="1.5"
       stroke="currentColor"
-      className="size-6"
       aria-hidden="true"
     >
       <path
@@ -47,7 +45,10 @@ function DealSide({ side, cards, matched }) {
   const arriving = last >= 0 ? cards[last] : null
 
   return (
-    <div className={`deal-anchor ${side}`} aria-label={side === 'andar' ? 'Andar cards' : 'Bahar cards'}>
+    <div
+      className={`deal-anchor ${side}${matched ? ' is-winner' : ''}`}
+      aria-label={side === 'andar' ? 'Andar cards' : 'Bahar cards'}
+    >
       <div className="deal-side">
         <div className="deal-stack" style={{ '--shift': shift }}>
           {cards.map((card, index) => (
@@ -94,20 +95,22 @@ export default function Header({
   matchedSide = null,
 }) {
   return (
-    <header className="game-header absolute inset-x-0 top-0 z-10 flex items-start justify-between px-3 pt-3 text-white">
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          aria-label="Profile"
-          className="flex size-11 items-center justify-center rounded-full border border-white/70 bg-black/25"
-        >
-          <ProfileIcon />
-        </button>
-        <div className="flex flex-col leading-tight drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
-          <span className="text-sm font-semibold">{name}</span>
-          <span className="text-xs font-medium text-white/90">{balance}</span>
+    <header className="game-header">
+      <div className="player-bar">
+        <div className="player-id">
+          <button type="button" aria-label="Profile" className="icon-btn profile">
+            <ProfileIcon />
+          </button>
+          <div className="player-copy">
+            <span className="player-name">{name}</span>
+            <span className="player-balance">{balance}</span>
+          </div>
         </div>
+        <button type="button" aria-label="Menu" className="icon-btn">
+          <MenuIcon />
+        </button>
       </div>
+      <div className="playfield">
       <DealSide side="andar" cards={andar} matched={matchedSide === 'ANDAR'} />
       <div className="window-frame">
         {roundId || secondsLeft != null ? (
@@ -126,13 +129,7 @@ export default function Header({
         ) : null}
       </div>
       <DealSide side="bahar" cards={bahar} matched={matchedSide === 'BAHAR'} />
-      <button
-        type="button"
-        aria-label="Menu"
-        className="flex size-11 items-center justify-center rounded-full bg-black/25"
-      >
-        <MenuIcon />
-      </button>
+      </div>
     </header>
   )
 }

@@ -67,6 +67,7 @@ export default function BetBoard({
   stakes = {},
   odds = boardOdds('spades'),
   winning = [],
+  winner = null,
   onPlaceStake,
   onResetStakes,
 }) {
@@ -95,7 +96,7 @@ export default function BetBoard({
         <div className="main-row">
           <button
             type="button"
-            className={`main-spot andar${winning.includes('andar') ? ' is-winning' : ''}`}
+            className={`main-spot andar${winner === 'ANDAR' || winning.includes('andar') ? ' is-winning' : ''}`}
             aria-pressed={(stakes.andar ?? 0) > 0}
             disabled={!open}
             onClick={() => choose('andar')}
@@ -106,7 +107,7 @@ export default function BetBoard({
           </button>
           <button
             type="button"
-            className={`main-spot bahar${winning.includes('bahar') ? ' is-winning' : ''}`}
+            className={`main-spot bahar${winner === 'BAHAR' || winning.includes('bahar') ? ' is-winning' : ''}`}
             aria-pressed={(stakes.bahar ?? 0) > 0}
             disabled={!open}
             onClick={() => choose('bahar')}

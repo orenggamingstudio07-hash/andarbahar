@@ -21,16 +21,131 @@
   color: var(--card-red);
 }
 
+.table-page {
+  display: flex;
+  width: 100%;
+  height: 100dvh;
+  justify-content: center;
+  overflow: hidden;
+  background: #fff;
+}
+
+.stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: calc(100dvh * 941 / 1672);
+  height: 100dvh;
+  min-width: 0;
+  container-name: stage;
+  container-type: size;
+}
+
+.table-art {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  pointer-events: none;
+}
+
 .game-header {
-  container-type: inline-size;
+  position: relative;
+  z-index: 10;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  padding: 1.5cqw 2cqw 0;
+  color: #fff;
+  pointer-events: none;
+}
+
+.game-header button {
+  pointer-events: auto;
+}
+
+.player-bar {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2cqw;
+}
+
+.player-id {
+  display: flex;
+  align-items: center;
+  gap: 1.6cqw;
+  min-width: 0;
+}
+
+.icon-btn {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: clamp(1.75rem, 8.2cqw, 2.75rem);
+  height: clamp(1.75rem, 8.2cqw, 2.75rem);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.25);
+  color: #fff;
+}
+
+.icon-btn.profile {
+  border: 1px solid rgba(255, 255, 255, 0.7);
+}
+
+.icon-btn svg {
+  width: 58%;
+  height: 58%;
+}
+
+.player-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.15;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+}
+
+.player-name {
+  overflow: hidden;
+  font-size: clamp(0.72rem, 3.2cqw, 1rem);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.player-balance {
+  font-size: clamp(0.62rem, 2.6cqw, 0.85rem);
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.playfield {
+  position: relative;
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  justify-items: center;
+  min-height: 0;
+  padding: clamp(1.35rem, 4cqh, 2rem) 0.6cqw 0.6cqh;
+  container-type: size;
 }
 
 .window-frame {
-  position: absolute;
-  top: 4rem;
-  left: 50%;
-  width: 42%;
-  transform: translateX(-50%);
+  position: relative;
+  z-index: 5;
+  width: min(52cqw, calc(90cqh * 1069 / 1472));
+  max-width: 100%;
   container-type: inline-size;
   pointer-events: none;
 }
@@ -42,21 +157,21 @@
   z-index: 20;
   display: flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 1.4cqw;
   margin: 0;
-  transform: translate(-50%, -55%);
+  transform: translate(-50%, -58%);
 }
 
 .round-id {
   margin: 0;
-  padding: 0.12rem 0.5rem;
+  padding: 0.18em 0.7em;
   border: 1px solid rgba(226, 180, 74, 0.9);
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.55);
   color: #ffe7a3;
-  font-size: clamp(0.62rem, 3.2cqw, 0.78rem);
+  font-size: clamp(0.58rem, 7cqw, 0.8rem);
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
   line-height: 1.2;
   white-space: nowrap;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
@@ -65,14 +180,14 @@
 .bet-timer {
   display: grid;
   place-items: center;
-  width: 1.55rem;
-  height: 1.55rem;
+  width: 1.75em;
+  height: 1.75em;
   margin: 0;
   border: 1px solid rgba(226, 180, 74, 0.95);
   border-radius: 50%;
   background: rgba(0, 0, 0, 0.62);
   color: #ffe7a3;
-  font-size: 0.78rem;
+  font-size: clamp(0.62rem, 7.2cqw, 0.84rem);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1;
@@ -80,19 +195,11 @@
 }
 
 .deal-anchor {
-  position: absolute;
-  top: 4.6rem;
+  position: relative;
   z-index: 6;
-  width: 20cqw;
-  height: 46cqw;
-}
-
-.deal-anchor.andar {
-  left: 2.4cqw;
-}
-
-.deal-anchor.bahar {
-  right: 2.4cqw;
+  width: min(21cqw, 90%);
+  height: min(48cqw, 88cqh);
+  justify-self: center;
 }
 
 .deal-side {
@@ -137,13 +244,20 @@
 .playing-card.dealt {
   position: relative;
   width: 100%;
-  font-size: 3.5cqw;
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.28);
+  font-size: 4cqw;
+  box-shadow: 0 0.4cqw 1cqw rgba(0, 0, 0, 0.28);
+}
+
+.deal-anchor.is-winner {
+  filter: drop-shadow(0 0 0.7cqw rgba(182, 245, 168, 0.85));
 }
 
 .playing-card.dealt.is-match {
-  outline: 0.28cqw solid #ffe7a3;
-  outline-offset: 0.12cqw;
+  outline: 0.45cqw solid #b6f5a8;
+  outline-offset: 0.16cqw;
+  box-shadow:
+    0 0 0 0.2cqw rgba(182, 245, 168, 0.45),
+    0 3px 8px rgba(0, 0, 0, 0.28);
 }
 
 @keyframes deal-andar {

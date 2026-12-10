@@ -3,9 +3,9 @@
   top: 46%;
   left: 50%;
   z-index: 40;
-  width: min(78%, 15rem);
+  width: min(78cqw, 16rem);
   margin: 0;
-  padding: 0.85rem 1rem 0.75rem;
+  padding: 0.7em 0.9em 0.6em;
   border: 2px solid transparent;
   border-radius: 1.15rem;
   background:
@@ -24,7 +24,7 @@
   margin: 0;
   color: #ffe7a3;
   font-family: Georgia, 'Iowan Old Style', Palatino, serif;
-  font-size: 0.92rem;
+  font-size: clamp(0.72rem, 3.4cqw, 0.95rem);
   font-weight: 700;
   letter-spacing: 0.14em;
   line-height: 1.2;
@@ -35,7 +35,7 @@
   margin: 0.2rem 0 0;
   color: #fff6c8;
   font-family: Georgia, 'Iowan Old Style', Palatino, serif;
-  font-size: 1.65rem;
+  font-size: clamp(1.15rem, 6.5cqw, 1.7rem);
   font-weight: 800;
   line-height: 1.15;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
