@@ -12,6 +12,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import com.oreng.andar_bahar.config.PlayMode;
 import com.oreng.andar_bahar.config.SecurityConfig;
 
 @WebMvcTest(GuestRoundController.class)
@@ -24,6 +25,9 @@ class GuestRoundControllerTest {
 
 	@MockitoBean
 	private GuestRoundService guestRounds;
+
+	@MockitoBean
+	private PlayMode playMode;
 
 	@Test
 	void guestRoundReturnsIdAndWindowCardBeforeStart() throws Exception {

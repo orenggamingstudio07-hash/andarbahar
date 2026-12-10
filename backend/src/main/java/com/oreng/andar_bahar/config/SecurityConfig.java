@@ -28,7 +28,10 @@ public class SecurityConfig {
 				.cors(Customizer.withDefaults())
 				.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 				.authorizeHttpRequests(auth -> auth
+						.requestMatchers(HttpMethod.GET, "/api/mode").permitAll()
 						.requestMatchers(HttpMethod.POST, "/api/sessions/guest").permitAll()
+						.requestMatchers(HttpMethod.POST, "/api/sessions/live").permitAll()
+						.requestMatchers(HttpMethod.POST, "/api/wallet/transfers").permitAll()
 						.requestMatchers(HttpMethod.POST, "/api/rounds/guest").permitAll()
 						.requestMatchers(HttpMethod.POST, "/api/rounds/*/deal").permitAll()
 						.requestMatchers(HttpMethod.OPTIONS, "/api/**").permitAll()

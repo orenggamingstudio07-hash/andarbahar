@@ -47,6 +47,18 @@ public class DotenvEnvironmentPostProcessor implements EnvironmentPostProcessor,
 		if (values.containsKey("PORT")) {
 			values.put("server.port", values.get("PORT"));
 		}
+		if (values.containsKey("APP_MODE")) {
+			values.put("app.mode", values.get("APP_MODE"));
+		}
+		if (values.containsKey("OPERATIONS_BASE_URL")) {
+			values.put("operations.base-url", values.get("OPERATIONS_BASE_URL"));
+		}
+		if (values.containsKey("OPERATIONS_INTERNAL_KEY")) {
+			values.put("operations.internal-key", values.get("OPERATIONS_INTERNAL_KEY"));
+		}
+		if (values.containsKey("SOCKET_PORT")) {
+			values.put("socket.port", values.get("SOCKET_PORT"));
+		}
 		if (!values.isEmpty()) {
 			environment.getPropertySources().addFirst(new MapPropertySource("dotenv", values));
 		}

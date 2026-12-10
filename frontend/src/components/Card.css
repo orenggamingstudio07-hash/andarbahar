@@ -129,6 +129,12 @@
   color: rgba(255, 255, 255, 0.9);
 }
 
+.player-notice {
+  font-size: clamp(0.58rem, 2.4cqw, 0.75rem);
+  font-weight: 600;
+  color: #ffe7a3;
+}
+
 .playfield {
   position: relative;
   display: grid;

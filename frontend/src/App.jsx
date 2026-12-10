@@ -1,16 +1,52 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import mandala from './assets/Ornate Crimson Damask Mandala.webp'
 import Header from './components/Header.jsx'
 import BetBoard from './components/BetBoard.jsx'
 import WinPopup from './components/WinPopup.jsx'
 import BackgroundSound, { BETTING_WINDOW_MS, NEXT_ROUND_DELAY_MS } from './components/BackgroundSound.jsx'
-import { dealGuestRound, formatInr, rememberSession, startGuestRound, startGuestSession } from './api/guestSession.js'
+import { dealGuestRound, fetchPlayMode, formatInr, rememberSession, startGuestRound, startGuestSession, startLiveSession, transferLive } from './api/guestSession.js'
+import { connectBetSocket, socketUrl } from './game/betSocket.js'
+import { exitGame } from './game/exitGame.js'
+import { missingLaunchFields, readLaunchParams } from './game/launch.js'
+import { clearLiveRound, pendingLiveRound, rememberDebit, rememberWin } from './game/recovery.js'
 import { firstSide, boardOdds, settleStakes, winningBetIds } from './game/rules.js'
 
 const DEAL_STEP_MS = 1200
 const PREVIEW_MS = 3000
 const RESULT_HOLD_MS = 5000
 const WIN_POPUP_DELAY_MS = 2000
+
+async function recoverLiveRound(session) {
+  const pending = pendingLiveRound(sessionStorage)
+  if (!pending || pending.gid !== session.gid) return session
+  try {
+    if (pending.winAmount > 0) {
+      const wallet = await transferLive(session.token, {
+        roundId: pending.roundId,
+        gameType: 'win',
+        bet: 0,
+        win: pending.winAmount,
+        tranId: pending.winTranId,
+      })
+      clearLiveRound(sessionStorage)
+      return { ...session, wallet: { ...session.wallet, balance: wallet.balance, currency: wallet.currency || session.wallet.currency } }
+    }
+    const bet = (pending.debits || []).reduce((sum, amount) => sum + Number(amount), 0)
+    if (bet <= 0) return session
+    const wallet = await transferLive(session.token, {
+      roundId: pending.roundId,
+      gameType: 'refund',
+      bet,
+      win: 0,
+      tranId: pending.refundTranId,
+    })
+    clearLiveRound(sessionStorage)
+    return { ...session, wallet: { ...session.wallet, balance: wallet.balance, currency: wallet.currency || session.wallet.currency } }
+  } catch (error) {
+    if (error.sessionClosed && !(pending.winAmount > 0)) throw error
+    return session
+  }
+}
 
 function App() {
   const [phase, setPhase] = useState('preview')
@@ -24,15 +60,57 @@ function App() {
   const [shown, setShown] = useState(0)
   const [stakes, setStakes] = useState({})
   const [showWinPopup, setShowWinPopup] = useState(false)
+  const [launchError, setLaunchError] = useState(null)
+  const [walletNotice, setWalletNotice] = useState(null)
+  const [tableClosed, setTableClosed] = useState(false)
+  const sessionRef = useRef(session)
+  const roundRef = useRef(round)
+  const liveWinSent = useRef(null)
+  const betsRef = useRef(null)
+  const onAcceptedRef = useRef(() => {})
+  const onRefusedRef = useRef(() => {})
+  sessionRef.current = session
+  roundRef.current = round
+  onAcceptedRef.current = (ack) => {
+    if (!ack?.roundId || ack.roundId !== roundRef.current?.roundId) return
+    const playing = sessionRef.current
+    if (playing?.player?.guest === false) {
+      rememberDebit(sessionStorage, playing.gid, ack.roundId, Number(ack.amount))
+      if (ack.balance != null) {
+        setSession((current) => (current ? { ...current, wallet: { ...current.wallet, balance: ack.balance, currency: current.wallet.currency } } : current))
+      }
+    }
+    setWalletNotice(null)
+    setStakes((current) => ({ ...current, [ack.spotId]: (Number(current[ack.spotId]) || 0) + Number(ack.amount) }))
+  }
+  onRefusedRef.current = (ack) => {
+    if (ack.sessionClosed) {
+      setTableClosed(true)
+      setWalletNotice('Session ended. Return to the lobby.')
+      return
+    }
+    setWalletNotice(ack.message || 'The bet was refused')
+  }
 
   useEffect(() => {
     let cancelled = false
-    startGuestSession()
-      .then((next) => {
-        if (!cancelled) setSession(next)
+    fetchPlayMode()
+      .catch(() => ({ live: false }))
+      .then((mode) => {
+        if (cancelled) return null
+        if (!mode.live) return startGuestSession()
+        const launch = readLaunchParams(window.location.search)
+        const missing = missingLaunchFields(launch)
+        if (missing.length) throw new Error('Open this game from the lobby')
+        return startLiveSession(launch).then((session) => recoverLiveRound(session))
       })
-      .catch(() => {
-        if (!cancelled) setSession(null)
+      .then((next) => {
+        if (!cancelled && next) setSession(next)
+      })
+      .catch((error) => {
+        if (cancelled) return
+        if (error.sessionClosed) setTableClosed(true)
+        setLaunchError(error.sessionClosed ? 'Session ended. Return to the lobby.' : error.message)
       })
     return () => {
       cancelled = true
@@ -40,8 +118,27 @@ function App() {
   }, [])
 
   useEffect(() => {
+    if (!session?.token) return undefined
+    const client = connectBetSocket({
+      url: socketUrl(),
+      token: session.token,
+      onAccepted: (ack) => onAcceptedRef.current(ack),
+      onRefused: (ack) => onRefusedRef.current(ack),
+    })
+    betsRef.current = client
+    return () => {
+      betsRef.current = null
+      client.close()
+    }
+  }, [session?.token])
+
+  useEffect(() => {
+    betsRef.current?.watch(round?.roundId ?? null)
+  }, [round?.roundId, session?.token])
+
+  useEffect(() => {
     const token = session?.token
-    if (!token) return undefined
+    if (!token || session.player?.guest === false) return undefined
     let cancelled = false
     startGuestRound(token)
       .then((next) => {
@@ -103,6 +200,31 @@ function App() {
   useEffect(() => {
     if (phase !== 'result' || !dealt || dealt.roundId !== round?.roundId || !round.card) return undefined
     const returned = settleStakes(stakes, round.card, dealt)
+    const playing = sessionRef.current
+    if (playing?.player?.guest === false) {
+      if (liveWinSent.current === round.roundId || playing.settledRoundId === round.roundId) return undefined
+      liveWinSent.current = round.roundId
+      if (returned <= 0) {
+        clearLiveRound(sessionStorage)
+        setSession((current) => (current ? { ...current, settledRoundId: round.roundId } : current))
+        return undefined
+      }
+      const tranId = `${playing.gid}-${round.roundId}-win`
+      rememberWin(sessionStorage, playing.gid, round.roundId, returned)
+      transferLive(playing.token, {
+        roundId: round.roundId,
+        gameType: 'win',
+        bet: 0,
+        win: returned,
+        tranId,
+      })
+        .then((wallet) => {
+          clearLiveRound(sessionStorage)
+          setSession((current) => (current ? { ...current, settledRoundId: round.roundId, wallet: { ...current.wallet, balance: wallet.balance, currency: wallet.currency || current.wallet.currency } } : current))
+        })
+        .catch(() => {})
+      return undefined
+    }
     setSession((current) => {
       if (!current || current.settledRoundId === round.roundId) return current
       const balance = Math.round((Number(current.wallet.balance) - totalStake + returned) * 100) / 100
@@ -199,14 +321,54 @@ function App() {
 
   const showResult = phase === 'dealing' || phase === 'result'
 
+  const livePlayer = session?.player?.guest === false
+
+  const applyWallet = (current, wallet) => (
+    current
+      ? { ...current, wallet: { ...current.wallet, balance: wallet.balance, currency: wallet.currency || current.wallet.currency } }
+      : current
+  )
+
+  const noteWalletError = (error) => {
+    if (error.sessionClosed) {
+      setTableClosed(true)
+      setWalletNotice('Session ended. Return to the lobby.')
+      return
+    }
+    if (error.refused) setWalletNotice(error.message)
+  }
+
   const placeStake = (id, amount) => {
-    if (!session || amount <= 0 || totalStake + amount > walletBalance) return false
-    setStakes((current) => ({ ...current, [id]: (current[id] ?? 0) + amount }))
+    if (!session || amount <= 0 || tableClosed || phase !== 'betting' || !round?.roundId) return false
+    if (livePlayer ? amount > walletBalance : totalStake + amount > walletBalance) return false
+    const tranId = livePlayer
+      ? `${session.gid}-${round.roundId}-bet-${crypto.randomUUID()}`
+      : `guest-${round.roundId}-${crypto.randomUUID()}`
+    betsRef.current?.place({ tranId, roundId: round.roundId, spotId: id, amount })
     return true
   }
 
   const resetStakes = () => {
     if (phase !== 'betting') return
+    if (!livePlayer) {
+      if (round?.roundId) betsRef.current?.clear(round.roundId)
+      setStakes({})
+      return
+    }
+    if (livePlayer) {
+      if (!round?.roundId || totalStake <= 0) return
+      const tranId = pendingLiveRound(sessionStorage)?.refundTranId || `${session.gid}-${round.roundId}-refund`
+      transferLive(session.token, { roundId: round.roundId, gameType: 'refund', bet: totalStake, win: 0, tranId })
+        .then((wallet) => {
+          clearLiveRound(sessionStorage)
+          betsRef.current?.clear(round.roundId)
+          setWalletNotice(null)
+          setSession((current) => applyWallet(current, wallet))
+          setStakes({})
+        })
+        .catch(noteWalletError)
+      return
+    }
     setStakes({})
   }
 
@@ -215,8 +377,18 @@ function App() {
       <div className="stage" data-round-phase={phase}>
         <img src={mandala} alt="Crimson damask mandala" className="table-art" />
         <Header
-          name={session?.player.name ?? 'Guest'}
-          balance={session ? formatInr(roundSettled ? walletBalance : walletBalance - totalStake) : '…'}
+          name={session?.player.name ?? (launchError ? '' : 'Guest')}
+          balance={
+            launchError
+              ?? (session
+                ? session.wallet?.balance == null
+                  ? session.wallet.currency
+                  : formatInr(livePlayer || roundSettled ? walletBalance : walletBalance - totalStake)
+                : '…')
+          }
+          notice={walletNotice}
+          closeUrl={session?.closeUrl ?? null}
+          onExit={() => exitGame(session?.closeUrl)}
           roundId={phase === 'clear' ? null : round?.roundId ?? null}
           secondsLeft={phase === 'betting' ? secondsLeft : null}
           windowCard={phase === 'clear' ? null : round?.card}
@@ -226,7 +398,7 @@ function App() {
         />
         <BetBoard
           key={round?.roundId ?? 'pending'}
-          open={phase === 'betting' && Boolean(session)}
+          open={phase === 'betting' && Boolean(session) && !tableClosed}
           cardCount={showResult ? shown : 0}
           stakes={stakes}
           odds={boardOdds(round?.card?.suit)}

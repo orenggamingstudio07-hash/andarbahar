@@ -20,6 +20,14 @@ function ProfileIcon() {
   )
 }
 
+function ExitIcon() {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9" />
+    </svg>
+  )
+}
+
 function MenuIcon() {
   return (
     <svg
@@ -93,6 +101,9 @@ export default function Header({
   andar = [],
   bahar = [],
   matchedSide = null,
+  closeUrl = null,
+  onExit,
+  notice = null,
 }) {
   return (
     <header className="game-header">
@@ -104,10 +115,11 @@ export default function Header({
           <div className="player-copy">
             <span className="player-name">{name}</span>
             <span className="player-balance">{balance}</span>
+            {notice ? <span className="player-notice">{notice}</span> : null}
           </div>
         </div>
-        <button type="button" aria-label="Menu" className="icon-btn">
-          <MenuIcon />
+        <button type="button" aria-label={closeUrl ? 'Exit' : 'Menu'} className="icon-btn" onClick={closeUrl ? onExit : undefined}>
+          {closeUrl ? <ExitIcon /> : <MenuIcon />}
         </button>
       </div>
       <div className="playfield">

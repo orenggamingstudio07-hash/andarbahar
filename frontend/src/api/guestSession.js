@@ -6,6 +6,64 @@ function apiBaseUrl() {
   return (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
 }
 
+export function fetchPlayMode() {
+  const baseUrl = apiBaseUrl()
+  if (!baseUrl) return Promise.reject(new Error('Backend URL is not configured'))
+  return fetch(`${baseUrl}/api/mode`, { headers: { Accept: 'application/json' } }).then(async (response) => {
+    if (!response.ok) throw new Error('Play mode was not loaded')
+    return response.json()
+  })
+}
+
+export function startLiveSession(launch) {
+  const baseUrl = apiBaseUrl()
+  if (!baseUrl) return Promise.reject(new Error('Backend URL is not configured'))
+
+  return fetch(`${baseUrl}/api/sessions/live`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify(launch),
+  }).then(async (response) => {
+    if (!response.ok) throw new Error('Live session was not created')
+    const session = await response.json()
+    return { ...session, token: launch.token }
+  })
+}
+
+function walletError(response, body) {
+  const code = String(body.code || '')
+  const error = new Error(body.message || 'The bet was refused')
+  error.status = response.status
+  error.code = code
+  error.refused = response.status === 400 || body.status === false
+  error.retryable = !error.refused && (response.status === 502 || response.status === 504 || code.includes('0020') || code.includes('0021'))
+  error.sessionClosed = response.status === 409 || code.includes('0011') || code.includes('0012') || code.includes('0013')
+  return error
+}
+
+export async function transferLive(token, transfer) {
+  const baseUrl = apiBaseUrl()
+  if (!baseUrl) throw new Error('Backend URL is not configured')
+
+  let last
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const response = await fetch(`${baseUrl}/api/wallet/transfers`, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(transfer),
+    })
+    const body = await response.json().catch(() => ({}))
+    if (response.ok && body.status !== false) return body
+    last = walletError(response, body)
+    if (!last.retryable) throw last
+  }
+  throw last
+}
+
 export function formatInr(amount) {
   const formatted = Number(amount).toLocaleString('en-IN', {
     minimumFractionDigits: 2,
