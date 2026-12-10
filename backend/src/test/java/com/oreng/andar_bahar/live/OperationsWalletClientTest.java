@@ -50,6 +50,31 @@ class OperationsWalletClientTest {
 	}
 
 	@Test
+	void balanceReadsTheFloatReturnedInMessage() {
+		server.expect(requestTo("https://operations.oreng.in/api/v1/wallet/balance"))
+				.andRespond(withSuccess("{\"status\":true,\"message\":2500.50}", MediaType.APPLICATION_JSON));
+
+		BigDecimal balance = wallet.balance("1e5e5ad8-a2b09164-b240b1f1-e1ef5c62", "ALPHA-TEST");
+
+		assertThat(balance).isEqualByComparingTo("2500.50");
+		server.verify();
+	}
+
+	@Test
+	void invalidSessionIsClosedAndNotRetried() {
+		server.expect(requestTo("https://operations.oreng.in/api/v1/wallet/balance"))
+				.andRespond(withStatus(HttpStatus.NOT_FOUND)
+						.contentType(MediaType.APPLICATION_JSON)
+						.body("{\"status\":false,\"message\":\"ERR-0011: Invalid session token.\"}"));
+
+		assertThatThrownBy(() -> wallet.balance("1e5e5ad8-a2b09164-b240b1f1-e1ef5c62", "ALPHA-TEST"))
+				.isInstanceOf(ResponseStatusException.class)
+				.extracting(ex -> ((ResponseStatusException) ex).getStatusCode())
+				.isEqualTo(HttpStatus.CONFLICT);
+		server.verify();
+	}
+
+	@Test
 	void creditTransferSettlesARound() {
 		server.expect(requestTo("https://operations.oreng.in/api/v1/wallet/credit-transfer"))
 				.andExpect(method(HttpMethod.POST))
@@ -71,6 +96,26 @@ class OperationsWalletClientTest {
 				"rnd8841"));
 
 		assertThat(balance).isEqualByComparingTo("2515.00");
+		server.verify();
+	}
+
+	@Test
+	void creditTransferReadsTheFloatReturnedInMessage() {
+		server.expect(requestTo("https://operations.oreng.in/api/v1/wallet/credit-transfer"))
+				.andRespond(withSuccess("{\"status\":true,\"message\":2515}", MediaType.APPLICATION_JSON));
+
+		BigDecimal balance = wallet.transfer(new OperationsWallet.CreditTransfer(
+				"1e5e5ad8-a2b09164-b240b1f1-e1ef5c62",
+				"ALPHA-TEST",
+				"1001",
+				new BigDecimal("10.00"),
+				new BigDecimal("25.00"),
+				"spin",
+				"1001-rnd8841-1",
+				1,
+				"rnd8841"));
+
+		assertThat(balance).isEqualByComparingTo("2515");
 		server.verify();
 	}
 

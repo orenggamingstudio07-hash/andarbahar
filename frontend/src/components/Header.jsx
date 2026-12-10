@@ -1,3 +1,5 @@
+import { useEffect, useId, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import plaque from '../assets/Ornate Gold Plaque Frame.webp'
 import Card from './Card.jsx'
 
@@ -16,14 +18,6 @@ function ProfileIcon() {
         strokeLinejoin="round"
         d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z"
       />
-    </svg>
-  )
-}
-
-function ExitIcon() {
-  return (
-    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" aria-hidden="true">
-      <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9" />
     </svg>
   )
 }
@@ -105,6 +99,27 @@ export default function Header({
   onExit,
   notice = null,
 }) {
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menuRef = useRef(null)
+  const menuId = useId()
+
+  useEffect(() => {
+    if (!menuOpen) return undefined
+    const close = () => setMenuOpen(false)
+    const onKey = (event) => {
+      if (event.key === 'Escape') close()
+    }
+    const onPointer = (event) => {
+      if (!menuRef.current?.contains(event.target)) close()
+    }
+    document.addEventListener('keydown', onKey)
+    document.addEventListener('pointerdown', onPointer)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.removeEventListener('pointerdown', onPointer)
+    }
+  }, [menuOpen])
+
   return (
     <header className="game-header">
       <div className="player-bar">
@@ -118,9 +133,30 @@ export default function Header({
             {notice ? <span className="player-notice">{notice}</span> : null}
           </div>
         </div>
-        <button type="button" aria-label={closeUrl ? 'Exit' : 'Menu'} className="icon-btn" onClick={closeUrl ? onExit : undefined}>
-          {closeUrl ? <ExitIcon /> : <MenuIcon />}
-        </button>
+        <div className="menu-wrap" ref={menuRef}>
+          <button
+            type="button"
+            aria-label={menuOpen ? 'Close menu' : 'Menu'}
+            aria-expanded={menuOpen}
+            aria-controls={menuId}
+            className="icon-btn"
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            <MenuIcon />
+          </button>
+          {menuOpen ? (
+            <div id={menuId} className="table-menu" role="menu">
+              <Link role="menuitem" to="/rules" onClick={() => setMenuOpen(false)}>
+                Rules
+              </Link>
+              {closeUrl ? (
+                <button type="button" role="menuitem" onClick={onExit}>
+                  Exit
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
       </div>
       <div className="playfield">
       <DealSide side="andar" cards={andar} matched={matchedSide === 'ANDAR'} />

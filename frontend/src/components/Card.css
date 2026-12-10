@@ -65,7 +65,9 @@
   pointer-events: none;
 }
 
-.game-header button {
+.game-header button,
+.game-header a,
+.menu-wrap {
   pointer-events: auto;
 }
 
@@ -105,6 +107,60 @@
 .icon-btn svg {
   width: 58%;
   height: 58%;
+}
+
+.icon-btn {
+  cursor: pointer;
+}
+
+.icon-btn:focus-visible {
+  outline: 2px solid #e8c872;
+  outline-offset: 2px;
+}
+
+.menu-wrap {
+  position: relative;
+}
+
+.table-menu {
+  position: absolute;
+  top: calc(100% + 0.35rem);
+  right: 0;
+  z-index: 30;
+  min-width: 8.5rem;
+  padding: 0.3rem;
+  border: 1px solid rgba(232, 200, 114, 0.65);
+  border-radius: 0.75rem;
+  background: rgba(42, 8, 16, 0.94);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+}
+
+.table-menu a,
+.table-menu button {
+  display: block;
+  width: 100%;
+  padding: 0.65rem 0.75rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: #f8f1df;
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.table-menu a:hover,
+.table-menu button:hover {
+  background: rgba(232, 200, 114, 0.18);
+}
+
+.table-menu a:focus-visible,
+.table-menu button:focus-visible {
+  outline: 2px solid #e8c872;
+  outline-offset: 1px;
 }
 
 .player-copy {

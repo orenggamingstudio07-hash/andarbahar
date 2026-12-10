@@ -106,8 +106,8 @@ public class OperationsWalletClient implements OperationsWallet {
 	}
 
 	private JsonNode readAccepted(String raw) {
-		if (raw == null || raw.isBlank()) return mapper.nullNode();
-		JsonNode body = mapper.readTree(raw);
+		JsonNode body = readJson(raw);
+		if (body == null) return mapper.nullNode();
 		RuntimeException failure = failure(200, raw);
 		if (failure instanceof Retryable retryable) throw retryable;
 		if (failure != null) throw failure;
@@ -115,24 +115,61 @@ public class OperationsWalletClient implements OperationsWallet {
 	}
 
 	private RuntimeException failure(int status, String raw) {
-		JsonNode body = raw == null || raw.isBlank() ? null : mapper.readTree(raw);
-		String code = text(body, "code");
-		String message = text(body, "message");
-		if (message == null) message = text(body, "error");
-		boolean refused = status == 400 || (body != null && body.has("status") && body.get("status").isBoolean() && !body.get("status").asBoolean());
+		JsonNode body = readJson(raw);
+		String code = errorCode(body);
+		String message = errorMessage(body);
 		if (retryable(status, code)) {
 			return new Retryable(new ResponseStatusException(HttpStatus.BAD_GATEWAY, code == null ? "ERR-0020" : code));
 		}
 		if (sessionClosed(code)) {
-			return new ResponseStatusException(HttpStatus.CONFLICT, code);
+			return new ResponseStatusException(HttpStatus.CONFLICT, message == null ? code : message);
 		}
+		boolean refused = status == 400 || (body != null && body.has("status") && body.get("status").isBoolean() && !body.get("status").asBoolean());
 		if (refused) {
 			return new ResponseStatusException(HttpStatus.BAD_REQUEST, message == null ? "The bet was refused" : message);
 		}
 		if (status >= 400) {
-			return new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Operations wallet was not available");
+			return new ResponseStatusException(HttpStatus.BAD_GATEWAY, message == null ? "Operations wallet was not available" : message);
 		}
 		return null;
+	}
+
+	private JsonNode readJson(String raw) {
+		if (raw == null || raw.isBlank()) return null;
+		try {
+			return mapper.readTree(raw);
+		} catch (RuntimeException ex) {
+			return null;
+		}
+	}
+
+	private static String errorCode(JsonNode body) {
+		String code = text(body, "code");
+		if (code == null) code = text(body, "errorCode");
+		if (code == null) code = text(body, "error_code");
+		if (code != null) return code;
+		String message = text(body, "message");
+		if (message == null) message = text(body, "error");
+		if (message == null) return null;
+		java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("ERR-\\d{4}|\\b(?:0011|0012|0013|0020|0021)\\b").matcher(message);
+		if (!matcher.find()) return null;
+		String found = matcher.group();
+		return found.startsWith("ERR-") ? found : "ERR-" + found;
+	}
+
+	private static String errorMessage(JsonNode body) {
+		String message = text(body, "message");
+		if (message != null && !isNumber(message)) return message;
+		return text(body, "error");
+	}
+
+	private static boolean isNumber(String value) {
+		try {
+			new BigDecimal(value);
+			return true;
+		} catch (NumberFormatException ex) {
+			return false;
+		}
 	}
 
 	private static boolean retryable(int status, String code) {
@@ -173,19 +210,23 @@ public class OperationsWalletClient implements OperationsWallet {
 
 	private JsonNode findBalance(JsonNode body) {
 		if (body == null || body.isNull()) return null;
-		JsonNode direct = numberField(body);
+		JsonNode direct = numberField(body, "balance");
+		if (direct != null) return direct;
+		direct = numberField(body, "message");
 		if (direct != null) return direct;
 		if (body.has("data")) {
-			direct = numberField(body.get("data"));
+			direct = numberField(body.get("data"), "balance");
+			if (direct != null) return direct;
+			direct = numberField(body.get("data"), "message");
 			if (direct != null) return direct;
 		}
-		if (body.has("wallet")) return numberField(body.get("wallet"));
+		if (body.has("wallet")) return numberField(body.get("wallet"), "balance");
 		return null;
 	}
 
-	private JsonNode numberField(JsonNode node) {
-		if (node == null || !node.has("balance") || node.get("balance").isNull()) return null;
-		JsonNode value = node.get("balance");
+	private JsonNode numberField(JsonNode node, String field) {
+		if (node == null || !node.has(field) || node.get(field).isNull()) return null;
+		JsonNode value = node.get(field);
 		if (value.isNumber()) return value;
 		if (value.isTextual()) {
 			try {
