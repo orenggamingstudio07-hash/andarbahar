@@ -59,6 +59,9 @@ public class DotenvEnvironmentPostProcessor implements EnvironmentPostProcessor,
 		if (values.containsKey("SOCKET_PORT")) {
 			values.put("socket.port", values.get("SOCKET_PORT"));
 		}
+		if (values.containsKey("ROUND_BET_LIMIT")) {
+			values.put("bet.round-limit", values.get("ROUND_BET_LIMIT"));
+		}
 		if (!values.isEmpty()) {
 			environment.getPropertySources().addFirst(new MapPropertySource("dotenv", values));
 		}

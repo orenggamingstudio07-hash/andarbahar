@@ -123,6 +123,27 @@ function drawSuit(suit, cx, cy, size, color) {
   return mark
 }
 
+function makeIndex(card, ink) {
+  const index = new Container()
+  const label = card.rank === 'Joker' ? 'Jkr' : card.rank
+  const rank = new Text({
+    text: label,
+    style: {
+      fontFamily: 'Poppins',
+      fontSize: label.length > 1 ? 46 : 54,
+      fontWeight: '700',
+      fill: ink,
+    },
+  })
+  rank.anchor.set(0.5, 0)
+  index.addChild(rank)
+  if (card.suit) {
+    const suitSize = 15
+    index.addChild(drawSuit(card.suit, 0, rank.height + 2 + suitSize, suitSize, ink))
+  }
+  return index
+}
+
 function makeCard(card, faces) {
   const red = isRedSuit(card.suit)
   const ink = red ? 0xd0122d : 0x1a1a1a
@@ -131,23 +152,13 @@ function makeCard(card, faces) {
   plate.roundRect(0, 0, CARD_W, CARD_H, 28).fill(0xffffff).stroke({ width: 3, color: 0xe4e4e4 })
   root.addChild(plate)
 
-  const rank = new Text({
-    text: card.rank === 'Joker' ? 'Jkr' : card.rank,
-    style: { fontFamily: 'Poppins', fontSize: 54, fontWeight: '700', fill: ink },
-  })
-  rank.position.set(18, 12)
-  root.addChild(rank)
-  if (card.suit) root.addChild(drawSuit(card.suit, 46, 92, 16, ink))
+  const top = makeIndex(card, ink)
+  top.position.set(20 + top.width / 2, 12)
+  root.addChild(top)
 
-  const foot = new Container()
-  foot.position.set(CARD_W - 18, CARD_H - 12)
+  const foot = makeIndex(card, ink)
   foot.rotation = Math.PI
-  const footRank = new Text({
-    text: card.rank === 'Joker' ? 'Jkr' : card.rank,
-    style: { fontFamily: 'Poppins', fontSize: 54, fontWeight: '700', fill: ink },
-  })
-  foot.addChild(footRank)
-  if (card.suit) foot.addChild(drawSuit(card.suit, 28, 80, 16, ink))
+  foot.position.set(CARD_W - 20 - foot.width / 2, CARD_H - 12)
   root.addChild(foot)
 
   const artKey = `${card.rank}-${red ? 'red' : 'black'}`

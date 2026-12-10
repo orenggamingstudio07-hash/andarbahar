@@ -9,6 +9,8 @@ public interface PlacedBetRepository extends MongoRepository<PlacedBet, String> 
 
 	Optional<PlacedBet> findByTranId(String tranId);
 
+	List<PlacedBet> findBySessionId(String sessionId);
+
 	List<PlacedBet> findBySessionIdAndRoundId(String sessionId, String roundId);
 
 	void deleteBySessionIdAndRoundId(String sessionId, String roundId);

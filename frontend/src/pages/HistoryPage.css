@@ -1,11 +1,29 @@
-.history-winner {
+.history-table-wrap {
+  margin-top: 0.7rem;
+}
+
+.history-table {
+  font-variant-numeric: tabular-nums;
+}
+
+.history-table th,
+.history-table td {
+  padding: 0.5rem 0.3rem;
+  white-space: nowrap;
+}
+
+.history-table thead th {
+  letter-spacing: 0.02em;
+}
+
+.history-status {
   font-weight: 700;
 }
 
-.history-winner.andar {
-  color: #d7e4ff;
+.history-status.win {
+  color: #b6f5a8;
 }
 
-.history-winner.bahar {
-  color: #ffc1c1;
+.history-status.loss {
+  color: #ffb4b4;
 }

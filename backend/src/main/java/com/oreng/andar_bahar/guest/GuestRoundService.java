@@ -1,11 +1,15 @@
 package com.oreng.andar_bahar.guest;
 
+import java.math.BigDecimal;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,6 +18,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.oreng.andar_bahar.bet.PlacedBet;
+import com.oreng.andar_bahar.bet.PlacedBetRepository;
 import com.oreng.andar_bahar.config.PlayMode;
 import com.oreng.andar_bahar.game.Deck;
 import com.oreng.andar_bahar.game.PlayingCard;
@@ -32,6 +38,8 @@ public class GuestRoundService {
 
 	private final GuestRoundRepository rounds;
 
+	private final PlacedBetRepository bets;
+
 	private final PlatformSessionRepository platformSessions;
 
 	private final PlayMode playMode;
@@ -46,20 +54,23 @@ public class GuestRoundService {
 	public GuestRoundService(
 			GameSessionRepository sessions,
 			GuestRoundRepository rounds,
+			PlacedBetRepository bets,
 			PlatformSessionRepository platformSessions,
 			PlayMode playMode) {
-		this(sessions, rounds, platformSessions, playMode, new SecureRandom(), Clock.systemUTC());
+		this(sessions, rounds, bets, platformSessions, playMode, new SecureRandom(), Clock.systemUTC());
 	}
 
 	GuestRoundService(
 			GameSessionRepository sessions,
 			GuestRoundRepository rounds,
+			PlacedBetRepository bets,
 			PlatformSessionRepository platformSessions,
 			PlayMode playMode,
 			Random random,
 			Clock clock) {
 		this.sessions = sessions;
 		this.rounds = rounds;
+		this.bets = bets;
 		this.platformSessions = platformSessions;
 		this.playMode = playMode;
 		this.random = random;
@@ -73,10 +84,20 @@ public class GuestRoundService {
 		}
 	}
 
-	public List<RoundHistoryEntry> history(String token) {
-		requireSession(token);
-		return rounds.findFirst20ByStatusOrderByCreatedAtDesc(GuestRound.STATUS_FINISHED).stream()
-				.map(RoundHistoryEntry::from)
+	public List<BetHistoryEntry> history(String token) {
+		TableSession session = requireSession(token);
+		Map<String, Map<String, BigDecimal>> byRound = new HashMap<>();
+		for (PlacedBet bet : bets.findBySessionId(session.id())) {
+			if (bet.getRoundId() == null || bet.getSpotId() == null || bet.getAmount() == null) continue;
+			byRound.computeIfAbsent(bet.getRoundId(), id -> new HashMap<>())
+					.merge(bet.getSpotId(), bet.getAmount(), BigDecimal::add);
+		}
+		if (byRound.isEmpty()) return List.of();
+		return rounds.findAllById(byRound.keySet()).stream()
+				.filter(round -> GuestRound.STATUS_FINISHED.equals(round.getStatus()))
+				.sorted(Comparator.comparing(GuestRound::getCreatedAt, Comparator.nullsLast(Comparator.reverseOrder())))
+				.map(round -> BetHistoryEntry.from(round, byRound.get(round.getId())))
+				.limit(20)
 				.toList();
 	}
 
@@ -139,7 +160,9 @@ public class GuestRoundService {
 		Collections.shuffle(shoe, random);
 		RoundDeal.Result result = RoundDeal.play(middle, shoe);
 		round.finish(faces(result.andar()), faces(result.bahar()), result.winner());
-		round.scheduleDeal(round.getBettingClosesAt(), result.andar().size() + result.bahar().size());
+		round.scheduleDeal(
+				round.getBettingClosesAt().plusMillis(GuestRound.DEAL_PAUSE_MS),
+				result.andar().size() + result.bahar().size());
 	}
 
 	private TableSession requireSession(String token) {

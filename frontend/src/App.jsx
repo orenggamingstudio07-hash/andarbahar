@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import mandala from './assets/Ornate Crimson Damask Mandala.webp'
 import Header from './components/Header.jsx'
 import BetBoard from './components/BetBoard.jsx'
+import BetNotice from './components/BetNotice.jsx'
 import WinPopup from './components/WinPopup.jsx'
 import BackgroundSound from './components/BackgroundSound.jsx'
 import { fetchCurrentRound, fetchPlayMode, formatInr, rememberSession, startGuestSession, startLiveSession, transferLive } from './api/guestSession.js'
@@ -13,6 +14,11 @@ import { firstSide, boardOdds, settleStakes, winningBetIds } from './game/rules.
 import { bettingSeconds, cardsShown, phaseFor } from './game/tableRound.js'
 
 const WIN_POPUP_DELAY_MS = 2000
+const ROUND_STAKE_LIMIT = 10000
+
+function paise(value) {
+  return Math.round(Number(value) * 100)
+}
 
 async function recoverLiveRound(session) {
   const pending = pendingLiveRound(sessionStorage)
@@ -57,18 +63,29 @@ function App() {
   const [showWinPopup, setShowWinPopup] = useState(false)
   const [launchError, setLaunchError] = useState(null)
   const [walletNotice, setWalletNotice] = useState(null)
+  const [betNotice, setBetNotice] = useState(null)
   const [tableClosed, setTableClosed] = useState(false)
   const [musicOn, setMusicOn] = useState(() => sessionStorage.getItem('andar-bahar-music') !== 'off')
+  const [roundStakeLimit, setRoundStakeLimit] = useState(ROUND_STAKE_LIMIT)
   const sessionRef = useRef(session)
   const roundRef = useRef(round)
   const clockSkew = useRef(0)
   const liveWinSent = useRef(null)
+  const pendingStake = useRef(new Map())
   const betsRef = useRef(null)
   const onAcceptedRef = useRef(() => {})
   const onRefusedRef = useRef(() => {})
+  const betNoticeTimer = useRef(0)
+  const flashBetNoticeRef = useRef(() => {})
+  flashBetNoticeRef.current = (message) => {
+    window.clearTimeout(betNoticeTimer.current)
+    setBetNotice({ id: Date.now(), message })
+    betNoticeTimer.current = window.setTimeout(() => setBetNotice(null), 1500)
+  }
   sessionRef.current = session
   roundRef.current = round
   onAcceptedRef.current = (ack) => {
+    if (ack?.tranId) pendingStake.current.delete(ack.tranId)
     if (!ack?.roundId || ack.roundId !== roundRef.current?.roundId) return
     const playing = sessionRef.current
     if (playing?.player?.guest === false) {
@@ -80,13 +97,23 @@ function App() {
     setWalletNotice(null)
     setStakes((current) => ({ ...current, [ack.spotId]: (Number(current[ack.spotId]) || 0) + Number(ack.amount) }))
   }
-  onRefusedRef.current = (ack) => {
+  onRefusedRef.current = (ack, bet) => {
+    if (bet?.tranId) pendingStake.current.delete(bet.tranId)
     if (ack.sessionClosed) {
       setTableClosed(true)
       setWalletNotice('Session ended. Return to the lobby.')
       return
     }
-    setWalletNotice(ack.message || 'The bet was refused')
+    const message = ack.message || ''
+    if (/limit/i.test(message)) {
+      flashBetNoticeRef.current(message)
+      return
+    }
+    if (/balance|fund/i.test(message)) {
+      flashBetNoticeRef.current('Not enough balance')
+      return
+    }
+    setWalletNotice(message || 'The bet was refused')
   }
 
   useEffect(() => {
@@ -95,6 +122,8 @@ function App() {
       .catch(() => ({ live: false }))
       .then((mode) => {
         if (cancelled) return null
+        const limit = Number(mode?.roundBetLimit)
+        if (limit > 0) setRoundStakeLimit(limit)
         if (!mode.live) return startGuestSession()
         const fromUrl = readLaunchParams(window.location.search)
         const launch = missingLaunchFields(fromUrl).length ? readLaunchParams(storedLaunchSearch()) : fromUrl
@@ -121,7 +150,7 @@ function App() {
       url: socketUrl(),
       token: session.token,
       onAccepted: (ack) => onAcceptedRef.current(ack),
-      onRefused: (ack) => onRefusedRef.current(ack),
+      onRefused: (ack, bet) => onRefusedRef.current(ack, bet),
     })
     betsRef.current = client
     return () => {
@@ -191,6 +220,7 @@ function App() {
 
   useEffect(() => {
     if (!round?.roundId) return undefined
+    pendingStake.current.clear()
     setDealt(null)
     setShown(0)
     setStakes({})
@@ -289,16 +319,27 @@ function App() {
 
   const placeStake = (id, amount) => {
     if (!session || amount <= 0 || tableClosed || phase !== 'betting' || !round?.roundId) return false
-    if (livePlayer ? amount > walletBalance : totalStake + amount > walletBalance) return false
+    const waiting = [...pendingStake.current.values()].reduce((sum, value) => sum + paise(value), 0)
+    const nextStake = paise(totalStake) + waiting + paise(amount)
+    if (nextStake > paise(roundStakeLimit)) {
+      flashBetNoticeRef.current(`A round is limited to ₹${roundStakeLimit.toLocaleString('en-IN')}`)
+      return false
+    }
+    if (livePlayer ? amount > walletBalance : nextStake > paise(walletBalance)) {
+      flashBetNoticeRef.current('Not enough balance')
+      return false
+    }
     const tranId = livePlayer
       ? `${session.gid}-${round.roundId}-bet-${crypto.randomUUID()}`
       : `guest-${round.roundId}-${crypto.randomUUID()}`
+    pendingStake.current.set(tranId, amount)
     betsRef.current?.place({ tranId, roundId: round.roundId, spotId: id, amount })
     return true
   }
 
   const resetStakes = () => {
     if (phase !== 'betting') return
+    pendingStake.current.clear()
     if (!livePlayer) {
       if (round?.roundId) betsRef.current?.clear(round.roundId)
       setStakes({})
@@ -371,6 +412,7 @@ function App() {
           onResetStakes={resetStakes}
         />
         <WinPopup side={matchedSide} amount={showWinPopup ? winAmount : 0} />
+        {betNotice ? <BetNotice key={betNotice.id} message={betNotice.message} /> : null}
         <BackgroundSound
           musicOn={musicOn}
           roundId={round?.roundId ?? null}

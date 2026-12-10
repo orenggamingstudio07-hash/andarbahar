@@ -6,14 +6,19 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.oreng.andar_bahar.bet.BetPlacementService;
+
 @RestController
 @RequestMapping("/api/mode")
 public class PlayModeController {
 
 	private final PlayMode playMode;
 
-	public PlayModeController(PlayMode playMode) {
+	private final BetPlacementService bets;
+
+	public PlayModeController(PlayMode playMode, BetPlacementService bets) {
 		this.playMode = playMode;
+		this.bets = bets;
 	}
 
 	@GetMapping
@@ -21,7 +26,8 @@ public class PlayModeController {
 		return Map.of(
 				"mode", playMode.mode(),
 				"guestSessions", playMode.guestSessionsEnabled(),
-				"live", playMode.live());
+				"live", playMode.live(),
+				"roundBetLimit", bets.roundLimit());
 	}
 
 }

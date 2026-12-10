@@ -49,7 +49,7 @@ export function createBetQueue({ storage, emit, onAccepted, onRefused }) {
       }
       remove(bet.tranId)
       if (!ack.ok) {
-        onRefused?.(ack)
+        onRefused?.(ack, bet)
         return
       }
       if (applied.has(bet.tranId)) return

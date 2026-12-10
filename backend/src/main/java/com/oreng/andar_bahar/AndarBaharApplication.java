@@ -35,6 +35,7 @@ public class AndarBaharApplication {
 				if ("OPERATIONS_BASE_URL".equals(key)) System.setProperty("operations.base-url", value);
 				if ("OPERATIONS_INTERNAL_KEY".equals(key)) System.setProperty("operations.internal-key", value);
 				if ("SOCKET_PORT".equals(key)) System.setProperty("socket.port", value);
+				if ("ROUND_BET_LIMIT".equals(key)) System.setProperty("bet.round-limit", value);
 			}
 		} catch (IOException ex) {
 			throw new IllegalStateException("Could not read .env", ex);

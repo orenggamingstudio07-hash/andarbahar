@@ -1,7 +1,20 @@
 import { RotateCcw } from 'lucide-react'
 import { useState } from 'react'
+import clickSound from '../assets/bet-click.wav'
 import { CARD_RANGES, boardOdds, formatOdds } from '../game/rules.js'
 import './BetBoard.css'
+
+let betClick
+
+function playBetClick() {
+  if (!betClick) {
+    betClick = new Audio(clickSound)
+    betClick.volume = 0.7
+  }
+  betClick.currentTime = 0
+  const playing = betClick.play()
+  if (playing) playing.catch(() => {})
+}
 
 const EARLY_BETS = [
   { id: 'first-andar', name: '1st ANDAR', tone: 'andar' },
@@ -76,11 +89,13 @@ export default function BetBoard({
 
   const choose = (id) => {
     if (!open) return
-    onPlaceStake?.(id, coin)
+    if (onPlaceStake?.(id, coin) === false) return
+    playBetClick()
   }
 
   const pickCoin = (value) => {
     if (!open) return
+    playBetClick()
     setCoin(value)
   }
 
@@ -88,6 +103,7 @@ export default function BetBoard({
 
   const reset = () => {
     if (!open || !hasStake) return
+    playBetClick()
     onResetStakes?.()
   }
 

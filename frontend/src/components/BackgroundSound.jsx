@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react'
-import andarWins from '../assets/andar-wins.mp3'
+import andarWins from '../assets/andar_wins.wav'
 import background from '../assets/background.mp3'
-import baharWins from '../assets/bahar-wins.mp3'
-import placeYourBet from '../assets/game_started_please _place _your_bet.wav'
+import baharWins from '../assets/bahar_wins.wav'
+import placeYourBet from '../assets/betting_is_started.wav'
 import bettingClosed from '../assets/betting_is_closed.wav'
 
 export const BETTING_WINDOW_MS = 25000

@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.when;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
@@ -21,6 +22,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.oreng.andar_bahar.bet.PlacedBet;
+import com.oreng.andar_bahar.bet.PlacedBetRepository;
 import com.oreng.andar_bahar.config.PlayMode;
 import com.oreng.andar_bahar.game.Deck;
 import com.oreng.andar_bahar.game.PlayingCard;
@@ -38,13 +41,16 @@ class GuestRoundServiceTest {
 	private GuestRoundRepository rounds;
 
 	@Mock
+	private PlacedBetRepository bets;
+
+	@Mock
 	private PlatformSessionRepository platformSessions;
 
 	@Mock
 	private Random random;
 
 	private GuestRoundService service(String mode) {
-		return new GuestRoundService(sessions, rounds, platformSessions, new PlayMode(mode), random, Clock.systemUTC());
+		return new GuestRoundService(sessions, rounds, bets, platformSessions, new PlayMode(mode), random, Clock.systemUTC());
 	}
 
 	@Test
@@ -100,6 +106,7 @@ class GuestRoundServiceTest {
 		GuestRoundResponse again = guestRounds.deal("token-1", opened.roundId());
 
 		assertThat(dealt.status()).isEqualTo(GuestRound.STATUS_FINISHED);
+		assertThat(dealt.dealtAt()).isEqualTo(Instant.EPOCH.plusMillis(GuestRound.DEAL_PAUSE_MS));
 		assertThat(dealt.winner()).isIn(RoundDeal.ANDAR, RoundDeal.BAHAR);
 		boolean red = "hearts".equals(dealt.card().suit()) || "diamonds".equals(dealt.card().suit());
 		int lead = red ? dealt.bahar().size() : dealt.andar().size();
@@ -173,17 +180,37 @@ class GuestRoundServiceTest {
 	}
 
 	@Test
-	void historyListsFinishedRoundsForAnyPlayerAtTheTable() {
+	void historyListsOnlyThisPlayersSettledBets() {
 		GameSession session = GameSession.start("player-1");
 		session.setId("session-1");
 		when(sessions.findByToken("token-1")).thenReturn(Optional.of(session));
-		GuestRound finished = GuestRound.beforeStart(session, new PlayingCard("7", "clubs"), "ROUND1");
-		finished.finish(List.of(new GuestRound.CardFace("7", "diamonds")), List.of(new GuestRound.CardFace("K", "hearts")), "ANDAR");
-		when(rounds.findFirst20ByStatusOrderByCreatedAtDesc(GuestRound.STATUS_FINISHED)).thenReturn(List.of(finished));
+		GuestRound won = GuestRound.beforeStart(session, new PlayingCard("7", "clubs"), "WON");
+		won.finish(List.of(new GuestRound.CardFace("2", "hearts")), List.of(), "ANDAR");
+		ReflectionTestUtils.setField(won, "createdAt", Instant.parse("2026-12-10T10:00:00Z"));
+		GuestRound lost = GuestRound.beforeStart(session, new PlayingCard("K", "hearts"), "LOST");
+		lost.finish(List.of(new GuestRound.CardFace("2", "clubs")), List.of(new GuestRound.CardFace("3", "spades")), "ANDAR");
+		ReflectionTestUtils.setField(lost, "createdAt", Instant.parse("2026-12-10T11:00:00Z"));
+		GuestRound open = GuestRound.beforeStart(session, new PlayingCard("A", "spades"), "OPEN");
+		when(bets.findBySessionId("session-1")).thenReturn(List.of(
+				bet("WON", "andar", "100"),
+				bet("WON", "bahar", "10"),
+				bet("LOST", "bahar", "10"),
+				bet("OPEN", "andar", "50")));
+		when(rounds.findAllById(org.mockito.ArgumentMatchers.any())).thenReturn(List.of(won, lost, open));
 
-		List<RoundHistoryEntry> history = service("guest").history("token-1");
+		List<BetHistoryEntry> history = service("guest").history("token-1");
 
-		assertThat(history).containsExactly(new RoundHistoryEntry("ROUND1", "ANDAR", "7", "clubs", 2));
+		assertThat(history).containsExactly(
+				new BetHistoryEntry("LOST", new BigDecimal("10.00"), new BigDecimal("0.00"), "LOST"),
+				new BetHistoryEntry("WON", new BigDecimal("110.00"), new BigDecimal("190.00"), "WIN"));
+	}
+
+	private static PlacedBet bet(String roundId, String spotId, String amount) {
+		PlacedBet bet = new PlacedBet();
+		bet.setRoundId(roundId);
+		bet.setSpotId(spotId);
+		bet.setAmount(new BigDecimal(amount));
+		return bet;
 	}
 
 }

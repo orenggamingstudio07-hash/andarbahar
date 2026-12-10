@@ -27,7 +27,7 @@
   height: 100dvh;
   justify-content: center;
   overflow: hidden;
-  background: #fff;
+  background: #000;
 }
 
 .stage {
@@ -50,6 +50,7 @@
   height: 100%;
   object-fit: cover;
   object-position: center;
+  filter: brightness(0.55);
   pointer-events: none;
 }
 

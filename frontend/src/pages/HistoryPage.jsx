@@ -1,16 +1,12 @@
 import { useEffect, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { currentPlayerToken, fetchRoundHistory } from '../api/guestSession.js'
+import { currentPlayerToken, fetchRoundHistory, formatInr } from '../api/guestSession.js'
+import CopyRoundId from '../components/CopyRoundId.jsx'
 import { tableSearch } from '../game/launch.js'
 import mandala from '../assets/Ornate Crimson Damask Mandala.webp'
 import './RulesPage.css'
 import './HistoryPage.css'
-
-function cardName(rank, suit) {
-  if (!rank || !suit) return ''
-  return `${rank} of ${suit.charAt(0).toUpperCase()}${suit.slice(1)}`
-}
 
 export default function HistoryPage() {
   const [rows, setRows] = useState(null)
@@ -54,33 +50,32 @@ export default function HistoryPage() {
           </header>
 
           <section>
-            <h2>Recent rounds</h2>
             {rows == null ? <p>Loading history.</p> : null}
             {error ? <p>{error}</p> : null}
-            {rows?.length === 0 && !error ? <p>No rounds have finished yet.</p> : null}
+            {rows?.length === 0 && !error ? <p>You have not placed a bet yet.</p> : null}
             {rows?.length ? (
-              <div className="rules-table-wrap">
-                <table>
-                  <caption>Finished rounds, newest first</caption>
+              <div className="rules-table-wrap history-table-wrap">
+                <table className="history-table">
+                  <caption>Your bets, newest first</caption>
                   <thead>
                     <tr>
                       <th scope="col">Round</th>
-                      <th scope="col">Winner</th>
-                      <th scope="col">Middle card</th>
-                      <th scope="col">Cards</th>
+                      <th scope="col">Bet</th>
+                      <th scope="col">Won</th>
+                      <th scope="col">Status</th>
                     </tr>
                   </thead>
                   <tbody>
                     {rows.map((row) => (
                       <tr key={row.roundId}>
-                        <th scope="row">{row.roundId}</th>
+                        <th scope="row"><CopyRoundId roundId={row.roundId} /></th>
+                        <td>{formatInr(row.stake)}</td>
+                        <td>{formatInr(row.won)}</td>
                         <td>
-                          <span className={`history-winner ${row.winner === 'BAHAR' ? 'bahar' : 'andar'}`}>
-                            {row.winner === 'BAHAR' ? 'Bahar' : 'Andar'}
+                          <span className={`history-status ${row.status === 'WIN' ? 'win' : 'loss'}`}>
+                            {row.status === 'WIN' ? 'Win' : 'Lost'}
                           </span>
                         </td>
-                        <td>{cardName(row.rank, row.suit)}</td>
-                        <td>{row.cards}</td>
                       </tr>
                     ))}
                   </tbody>

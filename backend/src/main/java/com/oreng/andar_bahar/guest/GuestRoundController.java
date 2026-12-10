@@ -28,7 +28,7 @@ public class GuestRoundController {
 	}
 
 	@GetMapping("/history")
-	public List<RoundHistoryEntry> history(
+	public List<BetHistoryEntry> history(
 			@RequestHeader(value = "Authorization", required = false) String authorization) {
 		return guestRounds.history(bearerToken(authorization));
 	}

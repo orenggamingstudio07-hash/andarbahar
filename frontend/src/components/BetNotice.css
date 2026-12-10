@@ -1,0 +1,51 @@
+.bet-notice {
+  position: absolute;
+  top: 42%;
+  left: 50%;
+  z-index: 40;
+  width: min(80cqw, 16rem);
+  margin: 0;
+  padding: 0.75em 0.9em;
+  border: 2px solid transparent;
+  border-radius: 1rem;
+  background:
+    linear-gradient(#3a160c, #240a07) padding-box,
+    linear-gradient(180deg, #fff6c8 0%, #e8c15a 42%, #8d5716 100%) border-box;
+  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.48);
+  pointer-events: none;
+  text-align: center;
+  transform: translate(-50%, -50%);
+  animation: bet-notice 1.5s ease forwards;
+}
+
+.bet-notice p {
+  margin: 0;
+  color: #fff6c8;
+  font-family: Poppins, sans-serif;
+  font-size: clamp(0.78rem, 3.6cqw, 0.95rem);
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+@keyframes bet-notice {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -42%) scale(0.96);
+  }
+  12% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  72% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bet-notice {
+    animation: none;
+  }
+}

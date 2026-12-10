@@ -18,6 +18,9 @@ public class GuestRound {
 
 	public static final String TABLE_KEY = "current";
 
+	/** Quiet time after betting closes, so the closed announcement finishes before the first card. */
+	public static final long DEAL_PAUSE_MS = 2_500L;
+
 	@Id
 	private String id;
 
