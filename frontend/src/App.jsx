@@ -3,17 +3,15 @@ import mandala from './assets/Ornate Crimson Damask Mandala.webp'
 import Header from './components/Header.jsx'
 import BetBoard from './components/BetBoard.jsx'
 import WinPopup from './components/WinPopup.jsx'
-import BackgroundSound, { BETTING_WINDOW_MS, NEXT_ROUND_DELAY_MS } from './components/BackgroundSound.jsx'
-import { dealGuestRound, fetchPlayMode, formatInr, rememberSession, startGuestRound, startGuestSession, startLiveSession, transferLive } from './api/guestSession.js'
+import BackgroundSound from './components/BackgroundSound.jsx'
+import { fetchCurrentRound, fetchPlayMode, formatInr, rememberSession, startGuestSession, startLiveSession, transferLive } from './api/guestSession.js'
 import { connectBetSocket, socketUrl } from './game/betSocket.js'
 import { exitGame } from './game/exitGame.js'
 import { missingLaunchFields, readLaunchParams, rememberLaunchSearch, storedLaunchSearch } from './game/launch.js'
 import { clearLiveRound, pendingLiveRound, rememberDebit, rememberWin } from './game/recovery.js'
 import { firstSide, boardOdds, settleStakes, winningBetIds } from './game/rules.js'
+import { bettingSeconds, cardsShown, phaseFor } from './game/tableRound.js'
 
-const DEAL_STEP_MS = 1200
-const PREVIEW_MS = 3000
-const RESULT_HOLD_MS = 5000
 const WIN_POPUP_DELAY_MS = 2000
 
 async function recoverLiveRound(session) {
@@ -50,12 +48,9 @@ async function recoverLiveRound(session) {
 
 function App() {
   const [phase, setPhase] = useState('preview')
-  const [windowId, setWindowId] = useState(0)
   const [secondsLeft, setSecondsLeft] = useState(null)
   const [session, setSession] = useState(null)
   const [round, setRound] = useState(null)
-  const [pendingRound, setPendingRound] = useState(null)
-  const [clearReady, setClearReady] = useState(false)
   const [dealt, setDealt] = useState(null)
   const [shown, setShown] = useState(0)
   const [stakes, setStakes] = useState({})
@@ -66,6 +61,7 @@ function App() {
   const [musicOn, setMusicOn] = useState(() => sessionStorage.getItem('andar-bahar-music') !== 'off')
   const sessionRef = useRef(session)
   const roundRef = useRef(round)
+  const clockSkew = useRef(0)
   const liveWinSent = useRef(null)
   const betsRef = useRef(null)
   const onAcceptedRef = useRef(() => {})
@@ -142,45 +138,71 @@ function App() {
     const token = session?.token
     if (!token) return undefined
     let cancelled = false
-    startGuestRound(token)
-      .then((next) => {
-        if (!cancelled) setRound(next)
-      })
-      .catch(() => {
-        if (!cancelled) setRound(null)
-      })
+    let timer = 0
+    let lastFetch = 0
+
+    const sync = () => {
+      lastFetch = Date.now()
+      return fetchCurrentRound(token)
+        .then((next) => {
+          if (cancelled || !next?.roundId) return
+          const serverTime = Date.parse(next.serverTime)
+          if (Number.isFinite(serverTime)) clockSkew.current = serverTime - Date.now()
+          setRound((current) => (
+            current
+            && current.roundId === next.roundId
+            && current.status === next.status
+            && (current.andar?.length || 0) === (next.andar?.length || 0)
+              ? current
+              : next
+          ))
+        })
+        .catch(() => {})
+    }
+
+    const tick = () => {
+      const current = roundRef.current
+      const now = Date.now() + clockSkew.current
+      if (current) {
+        const nextPhase = phaseFor(current, now)
+        setPhase((value) => (value === nextPhase ? value : nextPhase))
+        const left = bettingSeconds(current, now)
+        setSecondsLeft((value) => (value === left ? value : left))
+        if (current.status === 'FINISHED') {
+          const count = cardsShown(current, now)
+          setShown((value) => (value === count ? value : count))
+          setDealt((value) => (value?.roundId === current.roundId ? value : current))
+        }
+        const boundary = Date.parse(current.status === 'FINISHED' ? current.nextRoundAt : current.bettingClosesAt)
+        if (Number.isFinite(boundary) && now >= boundary && Date.now() - lastFetch >= 1000) sync()
+      } else if (Date.now() - lastFetch >= 1000) {
+        sync()
+      }
+      timer = window.setTimeout(tick, 200)
+    }
+
+    sync()
+    timer = window.setTimeout(tick, 200)
     return () => {
       cancelled = true
+      window.clearTimeout(timer)
     }
   }, [session?.token])
 
   useEffect(() => {
-    if (phase !== 'dealing' || !session?.token || !round?.roundId || round.status !== 'BEFORE_START') return undefined
-    let cancelled = false
-    dealGuestRound(session.token, round.roundId)
-      .then((next) => {
-        if (!cancelled) setDealt(next)
-      })
-      .catch(() => {
-        if (!cancelled) setDealt(null)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [phase, session, round])
-
-  useEffect(() => {
-    if (!dealt) return undefined
-    const total = dealt.andar.length + dealt.bahar.length
-    let index = 0
+    if (!round?.roundId) return undefined
+    setDealt(null)
     setShown(0)
-    const timer = window.setInterval(() => {
-      index += 1
-      setShown(index)
-      if (index >= total) window.clearInterval(timer)
-    }, DEAL_STEP_MS)
-    return () => window.clearInterval(timer)
-  }, [dealt])
+    setStakes({})
+    setShowWinPopup(false)
+    setSession((current) => {
+      if (!current?.settledRoundId) return current
+      const next = { ...current, settledRoundId: null }
+      if (current.player?.guest !== false) rememberSession(next)
+      return next
+    })
+    return undefined
+  }, [round?.roundId])
 
   const walletBalance = session ? Number(session.wallet.balance) : 0
   const totalStake = Object.values(stakes).reduce((sum, amount) => sum + amount, 0)
@@ -194,10 +216,6 @@ function App() {
     phase === 'result' && dealt?.roundId === round?.roundId && round?.card
       ? settleStakes(stakes, round.card, dealt)
       : 0
-
-  useEffect(() => {
-    if (phase === 'dealing' && matchedSide) setPhase('result')
-  }, [phase, matchedSide])
 
   useEffect(() => {
     if (phase !== 'result' || !dealt || dealt.roundId !== round?.roundId || !round.card) return undefined
@@ -249,77 +267,6 @@ function App() {
       setShowWinPopup(false)
     }
   }, [phase, winAmount])
-
-  useEffect(() => {
-    if (phase !== 'result') return undefined
-    const timer = window.setTimeout(() => {
-      setPhase((current) => (current === 'result' ? 'clear' : current))
-    }, RESULT_HOLD_MS)
-    return () => window.clearTimeout(timer)
-  }, [phase])
-
-  useEffect(() => {
-    if (phase !== 'clear' || !session?.token) return undefined
-    let cancelled = false
-    setClearReady(false)
-    setPendingRound(null)
-    const timer = window.setTimeout(() => {
-      if (!cancelled) setClearReady(true)
-    }, NEXT_ROUND_DELAY_MS)
-    startGuestRound(session.token)
-      .then((next) => {
-        if (!cancelled) setPendingRound(next)
-      })
-      .catch(() => {
-        if (!cancelled) setPendingRound(null)
-      })
-    return () => {
-      cancelled = true
-      window.clearTimeout(timer)
-    }
-  }, [phase, session?.token])
-
-  useEffect(() => {
-    if (phase !== 'clear' || !clearReady || !pendingRound) return undefined
-    setDealt(null)
-    setShown(0)
-    setStakes({})
-    setSession((current) => {
-      if (!current?.settledRoundId) return current
-      const next = { ...current, settledRoundId: null }
-      if (current.player?.guest !== false) rememberSession(next)
-      return next
-    })
-    setRound(pendingRound)
-    setPendingRound(null)
-    setClearReady(false)
-    setPhase('preview')
-    return undefined
-  }, [phase, clearReady, pendingRound])
-
-  useEffect(() => {
-    if (phase !== 'preview' || !round?.roundId) return undefined
-    const timer = window.setTimeout(() => setPhase('betting'), PREVIEW_MS)
-    return () => window.clearTimeout(timer)
-  }, [phase, round])
-
-  useEffect(() => {
-    if (!windowId) return undefined
-    const endsAt = Date.now() + BETTING_WINDOW_MS
-    let interval = 0
-    const tick = () => {
-      const left = Math.ceil((endsAt - Date.now()) / 1000)
-      if (left <= 0) {
-        setSecondsLeft(null)
-        window.clearInterval(interval)
-        return
-      }
-      setSecondsLeft(left)
-    }
-    tick()
-    interval = window.setInterval(tick, 250)
-    return () => window.clearInterval(interval)
-  }, [windowId])
 
   const showResult = phase === 'dealing' || phase === 'result'
 
@@ -422,14 +369,8 @@ function App() {
           musicOn={musicOn}
           roundId={round?.roundId ?? null}
           bettingId={phase === 'betting' ? round?.roundId ?? null : null}
+          closesAt={round?.bettingClosesAt ? Date.parse(round.bettingClosesAt) - clockSkew.current : null}
           winner={phase === 'result' ? matchedSide : null}
-          onBettingStarted={() => {
-            setWindowId((current) => current + 1)
-          }}
-          onBettingClosed={() => {
-            setSecondsLeft(null)
-            setPhase('dealing')
-          }}
         />
       </div>
     </div>

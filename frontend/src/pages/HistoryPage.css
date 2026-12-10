@@ -1,0 +1,11 @@
+.history-winner {
+  font-weight: 700;
+}
+
+.history-winner.andar {
+  color: #d7e4ff;
+}
+
+.history-winner.bahar {
+  color: #ffc1c1;
+}

@@ -32,6 +32,8 @@ public class SecurityConfig {
 						.requestMatchers(HttpMethod.POST, "/api/sessions/guest").permitAll()
 						.requestMatchers(HttpMethod.POST, "/api/sessions/live").permitAll()
 						.requestMatchers(HttpMethod.POST, "/api/wallet/transfers").permitAll()
+						.requestMatchers(HttpMethod.GET, "/api/rounds/current").permitAll()
+						.requestMatchers(HttpMethod.GET, "/api/rounds/history").permitAll()
 						.requestMatchers(HttpMethod.POST, "/api/rounds/guest").permitAll()
 						.requestMatchers(HttpMethod.POST, "/api/rounds/*/deal").permitAll()
 						.requestMatchers(HttpMethod.OPTIONS, "/api/**").permitAll()

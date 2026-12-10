@@ -1,6 +1,9 @@
 package com.oreng.andar_bahar.guest;
 
+import java.util.List;
+
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -17,6 +20,17 @@ public class GuestRoundController {
 
 	public GuestRoundController(GuestRoundService guestRounds) {
 		this.guestRounds = guestRounds;
+	}
+
+	@GetMapping("/current")
+	public GuestRoundResponse current(@RequestHeader(value = "Authorization", required = false) String authorization) {
+		return guestRounds.open(bearerToken(authorization));
+	}
+
+	@GetMapping("/history")
+	public List<RoundHistoryEntry> history(
+			@RequestHeader(value = "Authorization", required = false) String authorization) {
+		return guestRounds.history(bearerToken(authorization));
 	}
 
 	@PostMapping("/guest")

@@ -6,8 +6,12 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.when;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.Random;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -19,6 +23,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.oreng.andar_bahar.config.PlayMode;
 import com.oreng.andar_bahar.game.Deck;
+import com.oreng.andar_bahar.game.PlayingCard;
 import com.oreng.andar_bahar.game.RoundDeal;
 import com.oreng.andar_bahar.live.PlatformSession;
 import com.oreng.andar_bahar.live.PlatformSessionRepository;
@@ -39,7 +44,7 @@ class GuestRoundServiceTest {
 	private Random random;
 
 	private GuestRoundService service(String mode) {
-		return new GuestRoundService(sessions, rounds, platformSessions, new PlayMode(mode), random);
+		return new GuestRoundService(sessions, rounds, platformSessions, new PlayMode(mode), random, Clock.systemUTC());
 	}
 
 	@Test
@@ -48,6 +53,7 @@ class GuestRoundServiceTest {
 		session.setId("session-1");
 		when(sessions.findByToken("token-1")).thenReturn(Optional.of(session));
 		when(random.nextInt(anyInt())).thenReturn(0);
+		when(rounds.findFirstByTableKey(GuestRound.TABLE_KEY)).thenReturn(Optional.empty());
 		when(rounds.save(any(GuestRound.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
 		GuestRoundService guestRounds = service("guest");
@@ -79,6 +85,7 @@ class GuestRoundServiceTest {
 		session.setId("session-1");
 		when(sessions.findByToken("token-1")).thenReturn(Optional.of(session));
 		when(random.nextInt(anyInt())).thenReturn(0);
+		when(rounds.findFirstByTableKey(GuestRound.TABLE_KEY)).thenReturn(Optional.empty());
 		GuestRound[] stored = new GuestRound[1];
 		when(rounds.save(any(GuestRound.class))).thenAnswer(invocation -> {
 			stored[0] = invocation.getArgument(0);
@@ -88,6 +95,7 @@ class GuestRoundServiceTest {
 
 		GuestRoundService guestRounds = service("guest");
 		GuestRoundResponse opened = guestRounds.open("token-1");
+		ReflectionTestUtils.setField(stored[0], "bettingClosesAt", Instant.EPOCH);
 		GuestRoundResponse dealt = guestRounds.deal("token-1", opened.roundId());
 		GuestRoundResponse again = guestRounds.deal("token-1", opened.roundId());
 
@@ -116,6 +124,7 @@ class GuestRoundServiceTest {
 		when(sessions.findByToken("live-token")).thenReturn(Optional.empty());
 		when(platformSessions.findByToken("live-token")).thenReturn(Optional.of(platform));
 		when(random.nextInt(anyInt())).thenReturn(0);
+		when(rounds.findFirstByTableKey(GuestRound.TABLE_KEY)).thenReturn(Optional.empty());
 		when(rounds.save(any(GuestRound.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
 		GuestRoundResponse response = service("live").open("live-token");
@@ -135,6 +144,46 @@ class GuestRoundServiceTest {
 				.isInstanceOf(ResponseStatusException.class)
 				.extracting(ex -> ((ResponseStatusException) ex).getStatusCode())
 				.isEqualTo(HttpStatus.FORBIDDEN);
+	}
+
+	@Test
+	void aSecondPlayerJoinsTheSameRound() {
+		GameSession first = GameSession.start("player-1");
+		first.setId("session-1");
+		GameSession second = GameSession.start("player-2");
+		second.setId("session-2");
+		when(sessions.findByToken("token-1")).thenReturn(Optional.of(first));
+		when(sessions.findByToken("token-2")).thenReturn(Optional.of(second));
+		when(random.nextInt(anyInt())).thenReturn(0);
+		AtomicReference<GuestRound> current = new AtomicReference<>();
+		when(rounds.findFirstByTableKey(GuestRound.TABLE_KEY)).thenAnswer(invocation -> Optional.ofNullable(current.get()));
+		when(rounds.save(any(GuestRound.class))).thenAnswer(invocation -> {
+			GuestRound round = invocation.getArgument(0);
+			if (GuestRound.TABLE_KEY.equals(round.getTableKey())) current.set(round);
+			return round;
+		});
+
+		GuestRoundService guestRounds = service("guest");
+		GuestRoundResponse opened = guestRounds.open("token-1");
+		GuestRoundResponse joined = guestRounds.open("token-2");
+
+		assertThat(joined.roundId()).isEqualTo(opened.roundId());
+		assertThat(joined.status()).isEqualTo(GuestRound.STATUS_BEFORE_START);
+		assertThat(joined.card()).isEqualTo(opened.card());
+	}
+
+	@Test
+	void historyListsFinishedRoundsForAnyPlayerAtTheTable() {
+		GameSession session = GameSession.start("player-1");
+		session.setId("session-1");
+		when(sessions.findByToken("token-1")).thenReturn(Optional.of(session));
+		GuestRound finished = GuestRound.beforeStart(session, new PlayingCard("7", "clubs"), "ROUND1");
+		finished.finish(List.of(new GuestRound.CardFace("7", "diamonds")), List.of(new GuestRound.CardFace("K", "hearts")), "ANDAR");
+		when(rounds.findFirst20ByStatusOrderByCreatedAtDesc(GuestRound.STATUS_FINISHED)).thenReturn(List.of(finished));
+
+		List<RoundHistoryEntry> history = service("guest").history("token-1");
+
+		assertThat(history).containsExactly(new RoundHistoryEntry("ROUND1", "ANDAR", "7", "clubs", 2));
 	}
 
 }

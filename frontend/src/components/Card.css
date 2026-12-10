@@ -189,7 +189,9 @@
 
 .table-menu a,
 .table-menu button {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
   width: 100%;
   padding: 0.65rem 0.75rem;
   border: 0;
@@ -197,11 +199,16 @@
   background: transparent;
   color: #f8f1df;
   font: inherit;
-  font-size: 0.95rem;
   font-weight: 600;
   text-align: left;
   text-decoration: none;
   cursor: pointer;
+}
+
+.table-menu svg {
+  width: 1em;
+  height: 1em;
+  flex: 0 0 auto;
 }
 
 .table-menu a:hover,

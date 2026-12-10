@@ -1,6 +1,8 @@
 package com.oreng.andar_bahar.guest;
 
 import java.security.SecureRandom;
+import java.time.Clock;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -36,13 +38,17 @@ public class GuestRoundService {
 
 	private final Random random;
 
+	private final Clock clock;
+
+	private final Object table = new Object();
+
 	@Autowired
 	public GuestRoundService(
 			GameSessionRepository sessions,
 			GuestRoundRepository rounds,
 			PlatformSessionRepository platformSessions,
 			PlayMode playMode) {
-		this(sessions, rounds, platformSessions, playMode, new SecureRandom());
+		this(sessions, rounds, platformSessions, playMode, new SecureRandom(), Clock.systemUTC());
 	}
 
 	GuestRoundService(
@@ -50,45 +56,90 @@ public class GuestRoundService {
 			GuestRoundRepository rounds,
 			PlatformSessionRepository platformSessions,
 			PlayMode playMode,
-			Random random) {
+			Random random,
+			Clock clock) {
 		this.sessions = sessions;
 		this.rounds = rounds;
 		this.platformSessions = platformSessions;
 		this.playMode = playMode;
 		this.random = random;
+		this.clock = clock;
 	}
 
 	public GuestRoundResponse open(String token) {
-		TableSession session = requireSession(token);
+		requireSession(token);
+		synchronized (table) {
+			return GuestRoundResponse.from(ensureCurrent(), clock.instant());
+		}
+	}
+
+	public List<RoundHistoryEntry> history(String token) {
+		requireSession(token);
+		return rounds.findFirst20ByStatusOrderByCreatedAtDesc(GuestRound.STATUS_FINISHED).stream()
+				.map(RoundHistoryEntry::from)
+				.toList();
+	}
+
+	public GuestRoundResponse deal(String token, String roundId) {
+		requireSession(token);
+		synchronized (table) {
+			GuestRound round = rounds.findById(roundId)
+					.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+			if (!GuestRound.TABLE_KEY.equals(round.getTableKey())) {
+				throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+			}
+			if (GuestRound.STATUS_BEFORE_START.equals(round.getStatus())
+					&& !clock.instant().isBefore(round.getBettingClosesAt())) {
+				dealNow(round);
+				round = rounds.save(round);
+			}
+			return GuestRoundResponse.from(round, clock.instant());
+		}
+	}
+
+	private GuestRound ensureCurrent() {
+		Instant now = clock.instant();
+		GuestRound round = rounds.findFirstByTableKey(GuestRound.TABLE_KEY).orElse(null);
+		if (round != null
+				&& GuestRound.STATUS_BEFORE_START.equals(round.getStatus())
+				&& !now.isBefore(round.getBettingClosesAt())) {
+			dealNow(round);
+			round = rounds.save(round);
+		}
+		if (round != null && (round.getNextRoundAt() == null || now.isBefore(round.getNextRoundAt()))) {
+			return round;
+		}
+		if (round != null) {
+			round.release();
+			rounds.save(round);
+		}
+		return create(now);
+	}
+
+	private GuestRound create(Instant now) {
 		PlayingCard card = Deck.draw(random);
 		DuplicateKeyException lastConflict = null;
 		for (int attempt = 0; attempt < 5; attempt++) {
-			GuestRound round = GuestRound.beforeStart(session.id(), session.playerId(), card, nextRoundId());
+			GuestRound round = GuestRound.openTable(card, nextRoundId(), now);
 			try {
-				return GuestRoundResponse.from(rounds.save(round));
+				return rounds.save(round);
 			} catch (DuplicateKeyException ex) {
 				lastConflict = ex;
+				GuestRound current = rounds.findFirstByTableKey(GuestRound.TABLE_KEY).orElse(null);
+				if (current != null) return current;
 			}
 		}
 		throw lastConflict;
 	}
 
-	public GuestRoundResponse deal(String token, String roundId) {
-		TableSession session = requireSession(token);
-		GuestRound round = rounds.findById(roundId)
-				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-		if (!session.id().equals(round.getSessionId())) {
-			throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-		}
-		if (GuestRound.STATUS_FINISHED.equals(round.getStatus())) {
-			return GuestRoundResponse.from(round);
-		}
+	private void dealNow(GuestRound round) {
+		if (GuestRound.STATUS_FINISHED.equals(round.getStatus())) return;
 		PlayingCard middle = new PlayingCard(round.getRank(), round.getSuit());
 		List<PlayingCard> shoe = new ArrayList<>(Deck.without(middle));
 		Collections.shuffle(shoe, random);
 		RoundDeal.Result result = RoundDeal.play(middle, shoe);
 		round.finish(faces(result.andar()), faces(result.bahar()), result.winner());
-		return GuestRoundResponse.from(rounds.save(round));
+		round.scheduleDeal(round.getBettingClosesAt(), result.andar().size() + result.bahar().size());
 	}
 
 	private TableSession requireSession(String token) {

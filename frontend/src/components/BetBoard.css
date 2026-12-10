@@ -176,7 +176,11 @@
 }
 
 .reset-bet {
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35em;
+  width: fit-content;
   margin: 0 auto 1.15cqw;
   padding: 0.35cqw 2.6cqw;
   border: 0.28cqw solid #e2b44a;
@@ -188,6 +192,11 @@
   font-weight: 700;
   letter-spacing: 0.08em;
   cursor: pointer;
+}
+
+.reset-bet svg {
+  width: 1em;
+  height: 1em;
 }
 
 .reset-bet:disabled {

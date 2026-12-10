@@ -1,3 +1,4 @@
+import { ArrowLeft } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import Card from '../components/Card.jsx'
 import { DECK, SUITS, SUIT_NAME } from '../game/deck.js'
@@ -8,7 +9,8 @@ export default function CardPage() {
       <div className="page-column px-4 py-6">
       <div className="flex items-center justify-between gap-4">
         <h1 className="text-2xl font-semibold">Cards</h1>
-        <Link to="/" className="text-sm underline underline-offset-4">
+        <Link to="/" className="inline-flex items-center gap-1 text-sm underline underline-offset-4">
+          <ArrowLeft aria-hidden="true" size={16} />
           Home
         </Link>
       </div>

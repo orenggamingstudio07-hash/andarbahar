@@ -1,3 +1,4 @@
+import { RotateCcw } from 'lucide-react'
 import { useState } from 'react'
 import { CARD_RANGES, boardOdds, formatOdds } from '../game/rules.js'
 import './BetBoard.css'
@@ -152,6 +153,7 @@ export default function BetBoard({
         ))}
       </div>
       <button type="button" className="reset-bet" disabled={!open || !hasStake} onClick={reset}>
+        <RotateCcw aria-hidden="true" />
         Reset bet
       </button>
       <div className="range-grid">

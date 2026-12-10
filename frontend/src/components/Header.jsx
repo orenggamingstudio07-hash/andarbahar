@@ -1,28 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { EllipsisVertical, History, LogOut, ScrollText, Volume2, VolumeX, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { CHARACTERS, initialCharacter, rememberCharacter } from '../game/characters.js'
 import { tableSearch } from '../game/launch.js'
 import plaque from '../assets/Ornate Gold Plaque Frame.webp'
 import Card from './Card.jsx'
-
-function MenuIcon() {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      fill="none"
-      viewBox="0 0 24 24"
-      strokeWidth="1.5"
-      stroke="currentColor"
-      aria-hidden="true"
-    >
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        d="M12 6.75a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5ZM12 12.75a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5ZM12 18.75a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5Z"
-      />
-    </svg>
-  )
-}
 
 function DealSide({ side, cards, matched }) {
   const shift = Math.max(0, cards.length - 3)
@@ -168,18 +150,25 @@ export default function Header({
               setCharactersOpen(false)
             }}
           >
-            <MenuIcon />
+            {menuOpen ? <X aria-hidden="true" /> : <EllipsisVertical aria-hidden="true" />}
           </button>
           {menuOpen ? (
-            <div id={menuId} className="table-menu" role="menu">
+            <div id={menuId} className="table-menu text-xs" role="menu">
+              <Link role="menuitem" to={`/history${tableSearch()}`} onClick={() => setMenuOpen(false)}>
+                <History aria-hidden="true" />
+                History
+              </Link>
               <Link role="menuitem" to={`/rules${tableSearch()}`} onClick={() => setMenuOpen(false)}>
+                <ScrollText aria-hidden="true" />
                 Rules
               </Link>
               <button type="button" role="menuitem" onClick={() => { onToggleMusic?.(); setMenuOpen(false) }}>
+                {musicOn ? <VolumeX aria-hidden="true" /> : <Volume2 aria-hidden="true" />}
                 {musicOn ? 'Music off' : 'Music on'}
               </button>
               {closeUrl ? (
                 <button type="button" role="menuitem" onClick={onExit}>
+                  <LogOut aria-hidden="true" />
                   Exit
                 </button>
               ) : null}

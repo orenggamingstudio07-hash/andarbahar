@@ -1,3 +1,5 @@
+import { missingLaunchFields, readLaunchParams, storedLaunchSearch } from '../game/launch.js'
+
 const SESSION_KEY = 'andar-bahar-guest'
 
 let pendingSession = null
@@ -110,6 +112,55 @@ export function startGuestSession() {
     })
 
   return pendingSession
+}
+
+let pendingCurrent = null
+
+export function currentPlayerToken() {
+  const fromPage = readLaunchParams(typeof window === 'undefined' ? '' : window.location.search)
+  if (!missingLaunchFields(fromPage).length) return fromPage.token
+  const guest = readStoredSession()?.token
+  if (guest) return guest
+  const stored = readLaunchParams(storedLaunchSearch())
+  if (stored.token) return stored.token
+  return ''
+}
+
+export function fetchRoundHistory(token) {
+  const baseUrl = apiBaseUrl()
+  if (!baseUrl) return Promise.reject(new Error('Backend URL is not configured'))
+  return fetch(`${baseUrl}/api/rounds/history`, {
+    headers: {
+      Accept: 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+  }).then(async (response) => {
+    if (!response.ok) throw new Error('History was not loaded')
+    return response.json()
+  })
+}
+
+export function fetchCurrentRound(token) {
+  if (pendingCurrent) return pendingCurrent
+
+  const baseUrl = apiBaseUrl()
+  if (!baseUrl) return Promise.reject(new Error('Backend URL is not configured'))
+
+  pendingCurrent = fetch(`${baseUrl}/api/rounds/current`, {
+    headers: {
+      Accept: 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+  })
+    .then(async (response) => {
+      if (!response.ok) throw new Error('Round was not created')
+      return response.json()
+    })
+    .finally(() => {
+      pendingCurrent = null
+    })
+
+  return pendingCurrent
 }
 
 let pendingRound = null

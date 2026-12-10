@@ -2,6 +2,7 @@ package com.oreng.andar_bahar.bet;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 
@@ -74,12 +75,11 @@ public class BetPlacementService {
 		if (stake.signum() <= 0) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Bet amount is required");
 		}
+		requireOpenRound(round);
 		BigDecimal balance = null;
 		if (platformSessions.findByToken(token).isPresent()) {
 			WalletTransferResponse response = transfers.transfer(token, new WalletTransferRequest(round, "bet", stake, BigDecimal.ZERO, id));
 			balance = response.balance();
-		} else {
-			requireOpenRound(sessionId, round);
 		}
 		PlacedBet bet = new PlacedBet();
 		bet.setTranId(id);
@@ -107,13 +107,14 @@ public class BetPlacementService {
 		bets.deleteBySessionIdAndRoundId(sessionId, required(roundId, "roundId"));
 	}
 
-	private void requireOpenRound(String sessionId, String roundId) {
+	private void requireOpenRound(String roundId) {
 		GuestRound round = rounds.findById(roundId)
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Round was not found"));
-		if (!sessionId.equals(round.getSessionId())) {
-			throw new ResponseStatusException(HttpStatus.CONFLICT, "ERR-0011");
+		if (!GuestRound.TABLE_KEY.equals(round.getTableKey())
+				|| !GuestRound.STATUS_BEFORE_START.equals(round.getStatus())) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Betting is closed");
 		}
-		if (!GuestRound.STATUS_BEFORE_START.equals(round.getStatus())) {
+		if (round.getBettingClosesAt() != null && !Instant.now().isBefore(round.getBettingClosesAt())) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Betting is closed");
 		}
 	}

@@ -16,7 +16,7 @@ const WIN_CLIPS = {
   BAHAR: baharWins,
 }
 
-export default function BackgroundSound({ musicOn = true, roundId, bettingId, winner, onBettingStarted, onBettingClosed, onWinSoundEnded }) {
+export default function BackgroundSound({ musicOn = true, roundId, bettingId, closesAt = null, winner, onBettingStarted, onBettingClosed, onWinSoundEnded }) {
   const musicRef = useRef(null)
   const voiceRef = useRef(null)
   const onStartedRef = useRef(onBettingStarted)
@@ -27,7 +27,9 @@ export default function BackgroundSound({ musicOn = true, roundId, bettingId, wi
   const seenRoundRef = useRef(null)
   const heardWinRef = useRef(null)
   const musicOnRef = useRef(musicOn)
+  const closesAtRef = useRef(closesAt)
   musicOnRef.current = musicOn
+  closesAtRef.current = closesAt
 
   useEffect(() => {
     onStartedRef.current = onBettingStarted
@@ -75,17 +77,22 @@ export default function BackgroundSound({ musicOn = true, roundId, bettingId, wi
       onClosedRef.current?.()
     }
 
-    const beginWindow = () => {
+    const beginWindow = (closeInMs) => {
       if (cancelled) return
       window.clearTimeout(timer)
+      const wait = Number.isFinite(closeInMs) ? closeInMs : BETTING_WINDOW_MS
+      if (wait <= 0) {
+        closeBetting()
+        return
+      }
       playVoice(placeYourBet)
       onStartedRef.current?.()
-      timer = window.setTimeout(closeBetting, BETTING_WINDOW_MS)
+      timer = window.setTimeout(closeBetting, wait)
     }
 
-    openRoundRef.current = () => {
+    openRoundRef.current = (closeInMs) => {
       if (cancelled) return
-      beginWindow()
+      beginWindow(closeInMs)
     }
 
     const startMusic = () => {
@@ -133,7 +140,8 @@ export default function BackgroundSound({ musicOn = true, roundId, bettingId, wi
   useEffect(() => {
     if (!bettingId) return undefined
     seenRoundRef.current = bettingId
-    openRoundRef.current?.()
+    const wait = Number.isFinite(closesAtRef.current) ? closesAtRef.current - Date.now() : BETTING_WINDOW_MS
+    openRoundRef.current?.(wait)
     return () => {
       if (seenRoundRef.current === bettingId) seenRoundRef.current = null
     }

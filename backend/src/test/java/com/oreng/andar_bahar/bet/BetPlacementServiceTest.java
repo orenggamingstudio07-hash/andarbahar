@@ -96,6 +96,8 @@ class BetPlacementServiceTest {
 		PlatformSession platform = new PlatformSession();
 		ReflectionTestUtils.setField(platform, "id", "plat-1");
 		when(platformSessions.findByToken("live-token")).thenReturn(Optional.of(platform));
+		GuestRound round = GuestRound.beforeStart("plat-1", "user-9", new PlayingCard("K", "hearts"), "ROUND1");
+		when(rounds.findById("ROUND1")).thenReturn(Optional.of(round));
 		PlacedBet stored = saved("bet-1");
 		stored.setSessionId("plat-1");
 		when(bets.findByTranId("bet-1")).thenReturn(Optional.empty(), Optional.of(stored));
