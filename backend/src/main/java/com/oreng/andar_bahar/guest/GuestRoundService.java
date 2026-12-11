@@ -6,8 +6,8 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -40,6 +40,8 @@ public class GuestRoundService {
 
 	private final PlacedBetRepository bets;
 
+	private final PlayerHistoryRepository histories;
+
 	private final PlatformSessionRepository platformSessions;
 
 	private final PlayMode playMode;
@@ -55,15 +57,17 @@ public class GuestRoundService {
 			GameSessionRepository sessions,
 			GuestRoundRepository rounds,
 			PlacedBetRepository bets,
+			PlayerHistoryRepository histories,
 			PlatformSessionRepository platformSessions,
 			PlayMode playMode) {
-		this(sessions, rounds, bets, platformSessions, playMode, new SecureRandom(), Clock.systemUTC());
+		this(sessions, rounds, bets, histories, platformSessions, playMode, new SecureRandom(), Clock.systemUTC());
 	}
 
 	GuestRoundService(
 			GameSessionRepository sessions,
 			GuestRoundRepository rounds,
 			PlacedBetRepository bets,
+			PlayerHistoryRepository histories,
 			PlatformSessionRepository platformSessions,
 			PlayMode playMode,
 			Random random,
@@ -71,6 +75,7 @@ public class GuestRoundService {
 		this.sessions = sessions;
 		this.rounds = rounds;
 		this.bets = bets;
+		this.histories = histories;
 		this.platformSessions = platformSessions;
 		this.playMode = playMode;
 		this.random = random;
@@ -86,18 +91,9 @@ public class GuestRoundService {
 
 	public List<BetHistoryEntry> history(String token) {
 		TableSession session = requireSession(token);
-		Map<String, Map<String, BigDecimal>> byRound = new HashMap<>();
-		for (PlacedBet bet : bets.findBySessionId(session.id())) {
-			if (bet.getRoundId() == null || bet.getSpotId() == null || bet.getAmount() == null) continue;
-			byRound.computeIfAbsent(bet.getRoundId(), id -> new HashMap<>())
-					.merge(bet.getSpotId(), bet.getAmount(), BigDecimal::add);
-		}
-		if (byRound.isEmpty()) return List.of();
-		return rounds.findAllById(byRound.keySet()).stream()
-				.filter(round -> GuestRound.STATUS_FINISHED.equals(round.getStatus()))
-				.sorted(Comparator.comparing(GuestRound::getCreatedAt, Comparator.nullsLast(Comparator.reverseOrder())))
-				.map(round -> BetHistoryEntry.from(round, byRound.get(round.getId())))
-				.limit(20)
+		rememberSettledBets(session);
+		return histories.findTop20ByPlayerIdOrderByPlayedAtDesc(session.playerId()).stream()
+				.map(PlayerHistory::toEntry)
 				.toList();
 	}
 
@@ -113,6 +109,7 @@ public class GuestRoundService {
 					&& !clock.instant().isBefore(round.getBettingClosesAt())) {
 				dealNow(round);
 				round = rounds.save(round);
+				recordHistory(round);
 			}
 			return GuestRoundResponse.from(round, clock.instant());
 		}
@@ -126,6 +123,7 @@ public class GuestRoundService {
 				&& !now.isBefore(round.getBettingClosesAt())) {
 			dealNow(round);
 			round = rounds.save(round);
+			recordHistory(round);
 		}
 		if (round != null && (round.getNextRoundAt() == null || now.isBefore(round.getNextRoundAt()))) {
 			return round;
@@ -163,6 +161,70 @@ public class GuestRoundService {
 		round.scheduleDeal(
 				round.getBettingClosesAt().plusMillis(GuestRound.DEAL_PAUSE_MS),
 				result.andar().size() + result.bahar().size());
+	}
+
+	private void recordHistory(GuestRound round) {
+		if (!GuestRound.STATUS_FINISHED.equals(round.getStatus())) return;
+		Map<String, Map<String, BigDecimal>> byPlayer = new HashMap<>();
+		for (PlacedBet bet : bets.findByRoundId(round.getId())) {
+			if (bet.getSessionId() == null || bet.getSpotId() == null || bet.getAmount() == null) continue;
+			String playerId = playerId(bet.getSessionId());
+			if (playerId == null) continue;
+			byPlayer.computeIfAbsent(playerId, id -> new HashMap<>())
+					.merge(bet.getSpotId(), bet.getAmount(), BigDecimal::add);
+		}
+		byPlayer.forEach((playerId, stakes) -> storeRound(playerId, round, stakes));
+	}
+
+	private void rememberSettledBets(TableSession session) {
+		Map<String, Map<String, BigDecimal>> byRound = new HashMap<>();
+		for (String sessionId : sessionIds(session)) {
+			for (PlacedBet bet : bets.findBySessionId(sessionId)) {
+				if (bet.getRoundId() == null || bet.getSpotId() == null || bet.getAmount() == null) continue;
+				byRound.computeIfAbsent(bet.getRoundId(), id -> new HashMap<>())
+						.merge(bet.getSpotId(), bet.getAmount(), BigDecimal::add);
+			}
+		}
+		if (byRound.isEmpty()) return;
+		for (GuestRound round : rounds.findAllById(byRound.keySet())) {
+			if (!GuestRound.STATUS_FINISHED.equals(round.getStatus())) continue;
+			storeRound(session.playerId(), round, byRound.get(round.getId()));
+		}
+	}
+
+	private void storeRound(String playerId, GuestRound round, Map<String, BigDecimal> stakes) {
+		if (playerId == null || playerId.isBlank() || round.getId() == null || stakes == null || stakes.isEmpty()) return;
+		if (histories.existsByPlayerIdAndRoundId(playerId, round.getId())) return;
+		BetHistoryEntry entry = BetHistoryEntry.from(round, stakes);
+		if (entry.stake().signum() <= 0) return;
+		try {
+			histories.save(PlayerHistory.of(playerId, round, entry));
+		} catch (DuplicateKeyException ex) {
+			// Another request stored this player's round first.
+		}
+	}
+
+	private List<String> sessionIds(TableSession session) {
+		LinkedHashSet<String> ids = new LinkedHashSet<>();
+		ids.add(session.id());
+		for (GameSession game : sessions.findByPlayerId(session.playerId())) {
+			if (game.getId() != null) ids.add(game.getId());
+		}
+		for (PlatformSession platform : platformSessions.findByUserId(session.playerId())) {
+			if (platform.getId() != null) ids.add(platform.getId());
+		}
+		return List.copyOf(ids);
+	}
+
+	private String playerId(String sessionId) {
+		GameSession guest = sessions.findById(sessionId).orElse(null);
+		if (guest != null && guest.getPlayerId() != null && !guest.getPlayerId().isBlank()) {
+			return guest.getPlayerId();
+		}
+		PlatformSession platform = platformSessions.findById(sessionId).orElse(null);
+		if (platform == null) return null;
+		if (platform.getUserId() != null && !platform.getUserId().isBlank()) return platform.getUserId();
+		return platform.getId();
 	}
 
 	private TableSession requireSession(String token) {

@@ -7,6 +7,7 @@ import './BetBoard.css'
 let betClick
 
 function playBetClick() {
+  if (sessionStorage.getItem('andar-bahar-sfx') === 'off') return
   if (!betClick) {
     betClick = new Audio(clickSound)
     betClick.volume = 0.7

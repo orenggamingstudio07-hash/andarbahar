@@ -66,6 +66,7 @@ function App() {
   const [betNotice, setBetNotice] = useState(null)
   const [tableClosed, setTableClosed] = useState(false)
   const [musicOn, setMusicOn] = useState(() => sessionStorage.getItem('andar-bahar-music') !== 'off')
+  const [sfxOn, setSfxOn] = useState(() => sessionStorage.getItem('andar-bahar-sfx') !== 'off')
   const [roundStakeLimit, setRoundStakeLimit] = useState(ROUND_STAKE_LIMIT)
   const sessionRef = useRef(session)
   const roundRef = useRef(round)
@@ -387,6 +388,14 @@ function App() {
               return next
             })
           }}
+          sfxOn={sfxOn}
+          onToggleSfx={() => {
+            setSfxOn((on) => {
+              const next = !on
+              sessionStorage.setItem('andar-bahar-sfx', next ? 'on' : 'off')
+              return next
+            })
+          }}
           roundId={phase === 'clear' ? null : round?.roundId ?? null}
           secondsLeft={phase === 'betting' ? secondsLeft : null}
           windowCard={phase === 'clear' ? null : round?.card}
@@ -415,6 +424,7 @@ function App() {
         {betNotice ? <BetNotice key={betNotice.id} message={betNotice.message} /> : null}
         <BackgroundSound
           musicOn={musicOn}
+          sfxOn={sfxOn}
           roundId={round?.roundId ?? null}
           bettingId={phase === 'betting' ? round?.roundId ?? null : null}
           closesAt={round?.bettingClosesAt ? Date.parse(round.bettingClosesAt) - clockSkew.current : null}

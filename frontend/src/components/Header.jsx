@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { EllipsisVertical, History, LogOut, ScrollText, Volume2, VolumeX, X } from 'lucide-react'
+import { Clock, House, Info, Music, Volume2, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { CHARACTERS, initialCharacter, rememberCharacter } from '../game/characters.js'
 import { RANKS, SUITS, cardName, isRedSuit } from '../game/deck.js'
@@ -8,6 +8,14 @@ import { tableSearch } from '../game/launch.js'
 import plaque from '../assets/Ornate Gold Plaque Frame.webp'
 import spinSound from '../assets/card-spin.wav'
 import Card from './Card.jsx'
+
+function MenuIcon() {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M12 6.75a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5ZM12 12.75a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5ZM12 18.75a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5Z" />
+    </svg>
+  )
+}
 
 const REEL_LENGTH = 22
 const SPIN_SOUND_MS = 2600
@@ -32,7 +40,7 @@ function reelCards(card, roundId) {
   return cards
 }
 
-function MiddleReel({ card, roundId, phase, spinMs }) {
+function MiddleReel({ card, roundId, phase, spinMs, sfxOn = true }) {
   const reduce = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)[0]
   const [webglFailed, setWebglFailed] = useState(false)
   const spinFor = useRef({ roundId: null, ms: 0 })
@@ -46,7 +54,7 @@ function MiddleReel({ card, roundId, phase, spinMs }) {
   const cards = useMemo(() => reelCards(card, roundId), [card, roundId])
 
   useEffect(() => {
-    if (!spinning) return undefined
+    if (!spinning || !sfxOn) return undefined
     const audio = new Audio(spinSound)
     const ms = spinFor.current.ms
     let alive = true
@@ -78,7 +86,7 @@ function MiddleReel({ card, roundId, phase, spinMs }) {
       audio.pause()
       finish()
     }
-  }, [roundId, spinning])
+  }, [roundId, spinning, sfxOn])
 
   const label = spinning
     ? 'Shuffling the middle card'
@@ -167,11 +175,12 @@ export default function Header({
   andar = [],
   bahar = [],
   matchedSide = null,
-  closeUrl = null,
   onExit,
   notice = null,
   musicOn = true,
   onToggleMusic,
+  sfxOn = true,
+  onToggleSfx,
 }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [charactersOpen, setCharactersOpen] = useState(false)
@@ -202,7 +211,8 @@ export default function Header({
   }, [menuOpen, charactersOpen])
 
   return (
-    <header className="game-header">
+    <header className={`game-header${menuOpen ? ' menu-open' : ''}`}>
+      {menuOpen ? <div className="menu-backdrop" /> : null}
       <div className="player-bar">
         <div className="player-id">
           <div className="profile-wrap" ref={profileRef}>
@@ -257,28 +267,30 @@ export default function Header({
               setCharactersOpen(false)
             }}
           >
-            {menuOpen ? <X aria-hidden="true" /> : <EllipsisVertical aria-hidden="true" />}
+            {menuOpen ? <X aria-hidden="true" /> : <MenuIcon />}
           </button>
           {menuOpen ? (
-            <div id={menuId} className="table-menu text-xs" role="menu">
-              <Link role="menuitem" to={`/history${tableSearch()}`} onClick={() => setMenuOpen(false)}>
-                <History aria-hidden="true" />
-                History
-              </Link>
+            <div id={menuId} className="table-menu" role="menu">
               <Link role="menuitem" to={`/rules${tableSearch()}`} onClick={() => setMenuOpen(false)}>
-                <ScrollText aria-hidden="true" />
-                Rules
+                <span className="menu-glyph"><Info aria-hidden="true" /></span>
+                <span className="menu-label">Rules</span>
               </Link>
-              <button type="button" role="menuitem" onClick={() => { onToggleMusic?.(); setMenuOpen(false) }}>
-                {musicOn ? <VolumeX aria-hidden="true" /> : <Volume2 aria-hidden="true" />}
-                {musicOn ? 'Music off' : 'Music on'}
+              <Link role="menuitem" to={`/history${tableSearch()}`} onClick={() => setMenuOpen(false)}>
+                <span className="menu-glyph"><Clock aria-hidden="true" /></span>
+                <span className="menu-label">History</span>
+              </Link>
+              <button type="button" role="menuitem" onClick={() => onToggleSfx?.()} aria-pressed={sfxOn}>
+                <span className={`menu-glyph${sfxOn ? '' : ' is-off'}`}><Volume2 aria-hidden="true" /></span>
+                <span className="menu-label">SFX</span>
               </button>
-              {closeUrl ? (
-                <button type="button" role="menuitem" onClick={onExit}>
-                  <LogOut aria-hidden="true" />
-                  Exit
-                </button>
-              ) : null}
+              <button type="button" role="menuitem" onClick={() => onToggleMusic?.()} aria-pressed={musicOn}>
+                <span className={`menu-glyph${musicOn ? '' : ' is-off'}`}><Music aria-hidden="true" /></span>
+                <span className="menu-label">Music</span>
+              </button>
+              <button type="button" role="menuitem" onClick={onExit}>
+                <span className="menu-glyph"><House aria-hidden="true" /></span>
+                <span className="menu-label">Home</span>
+              </button>
             </div>
           ) : null}
         </div>
@@ -298,7 +310,7 @@ export default function Header({
         ) : null}
         <img src={plaque} alt="" className="relative z-10 block h-auto w-full" />
         {windowCard ? (
-          <MiddleReel card={windowCard} roundId={roundId} phase={phase} spinMs={spinMs} />
+          <MiddleReel card={windowCard} roundId={roundId} phase={phase} spinMs={spinMs} sfxOn={sfxOn} />
         ) : null}
       </div>
       <DealSide side="bahar" cards={bahar} matched={matchedSide === 'BAHAR'} />

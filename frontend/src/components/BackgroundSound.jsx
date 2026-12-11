@@ -16,7 +16,7 @@ const WIN_CLIPS = {
   BAHAR: baharWins,
 }
 
-export default function BackgroundSound({ musicOn = true, roundId, bettingId, closesAt = null, winner, onBettingStarted, onBettingClosed, onWinSoundEnded }) {
+export default function BackgroundSound({ musicOn = true, sfxOn = true, roundId, bettingId, closesAt = null, winner, onBettingStarted, onBettingClosed, onWinSoundEnded }) {
   const musicRef = useRef(null)
   const voiceRef = useRef(null)
   const onStartedRef = useRef(onBettingStarted)
@@ -27,8 +27,10 @@ export default function BackgroundSound({ musicOn = true, roundId, bettingId, cl
   const seenRoundRef = useRef(null)
   const heardWinRef = useRef(null)
   const musicOnRef = useRef(musicOn)
+  const sfxOnRef = useRef(sfxOn)
   const closesAtRef = useRef(closesAt)
   musicOnRef.current = musicOn
+  sfxOnRef.current = sfxOn
   closesAtRef.current = closesAt
 
   useEffect(() => {
@@ -61,6 +63,7 @@ export default function BackgroundSound({ musicOn = true, roundId, bettingId, cl
     }
 
     const playVoice = (src) => {
+      if (!sfxOnRef.current) return
       winClip = src === andarWins || src === baharWins
       voice.src = src
       voice.currentTime = 0

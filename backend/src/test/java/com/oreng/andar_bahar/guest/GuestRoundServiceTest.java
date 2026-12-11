@@ -9,6 +9,8 @@ import static org.mockito.Mockito.when;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.Random;
@@ -44,13 +46,19 @@ class GuestRoundServiceTest {
 	private PlacedBetRepository bets;
 
 	@Mock
+	private PlayerHistoryRepository histories;
+
+	@Mock
 	private PlatformSessionRepository platformSessions;
+
+	private final List<PlayerHistory> storedHistory = new ArrayList<>();
 
 	@Mock
 	private Random random;
 
 	private GuestRoundService service(String mode) {
-		return new GuestRoundService(sessions, rounds, bets, platformSessions, new PlayMode(mode), random, Clock.systemUTC());
+		return new GuestRoundService(
+				sessions, rounds, bets, histories, platformSessions, new PlayMode(mode), random, Clock.systemUTC());
 	}
 
 	@Test
@@ -197,12 +205,74 @@ class GuestRoundServiceTest {
 				bet("LOST", "bahar", "10"),
 				bet("OPEN", "andar", "50")));
 		when(rounds.findAllById(org.mockito.ArgumentMatchers.any())).thenReturn(List.of(won, lost, open));
+		rememberHistory();
 
 		List<BetHistoryEntry> history = service("guest").history("token-1");
 
 		assertThat(history).containsExactly(
 				new BetHistoryEntry("LOST", new BigDecimal("10.00"), new BigDecimal("0.00"), "LOST"),
 				new BetHistoryEntry("WON", new BigDecimal("110.00"), new BigDecimal("190.00"), "WIN"));
+		assertThat(storedHistory).extracting(PlayerHistory::getPlayerId).containsOnly("player-1");
+		assertThat(storedHistory).extracting(PlayerHistory::getRoundId).containsExactlyInAnyOrder("LOST", "WON");
+	}
+
+	@Test
+	void dealStoresASeparateHistoryRowForEachPlayer() {
+		GameSession first = GameSession.start("player-1");
+		first.setId("session-1");
+		GameSession second = GameSession.start("player-2");
+		second.setId("session-2");
+		when(sessions.findByToken("token-1")).thenReturn(Optional.of(first));
+		when(sessions.findById("session-1")).thenReturn(Optional.of(first));
+		when(sessions.findById("session-2")).thenReturn(Optional.of(second));
+		when(random.nextInt(anyInt())).thenReturn(0);
+		when(rounds.findFirstByTableKey(GuestRound.TABLE_KEY)).thenReturn(Optional.empty());
+		GuestRound[] stored = new GuestRound[1];
+		when(rounds.save(any(GuestRound.class))).thenAnswer(invocation -> {
+			stored[0] = invocation.getArgument(0);
+			return stored[0];
+		});
+		when(rounds.findById("AAAAAA")).thenAnswer(invocation -> Optional.ofNullable(stored[0]));
+		PlacedBet firstBet = bet("AAAAAA", "andar", "10");
+		firstBet.setSessionId("session-1");
+		PlacedBet secondBet = bet("AAAAAA", "bahar", "20");
+		secondBet.setSessionId("session-2");
+		when(bets.findByRoundId("AAAAAA")).thenReturn(List.of(firstBet, secondBet));
+		rememberHistory();
+
+		GuestRoundService guestRounds = service("guest");
+		GuestRoundResponse opened = guestRounds.open("token-1");
+		ReflectionTestUtils.setField(stored[0], "bettingClosesAt", Instant.EPOCH);
+		guestRounds.deal("token-1", opened.roundId());
+
+		assertThat(storedHistory).extracting(PlayerHistory::getPlayerId).containsExactlyInAnyOrder("player-1", "player-2");
+		assertThat(storedHistory).allMatch(row -> opened.roundId().equals(row.getRoundId()));
+		assertThat(storedHistory).filteredOn(row -> "player-1".equals(row.getPlayerId()))
+				.extracting(PlayerHistory::getStake)
+				.containsExactly(new BigDecimal("10.00"));
+		assertThat(storedHistory).filteredOn(row -> "player-2".equals(row.getPlayerId()))
+				.extracting(PlayerHistory::getStake)
+				.containsExactly(new BigDecimal("20.00"));
+
+		List<BetHistoryEntry> history = guestRounds.history("token-1");
+		assertThat(history).extracting(BetHistoryEntry::roundId).containsExactly(opened.roundId());
+		assertThat(history).extracting(BetHistoryEntry::stake).containsExactly(new BigDecimal("10.00"));
+	}
+
+	private void rememberHistory() {
+		when(histories.existsByPlayerIdAndRoundId(any(), any())).thenAnswer(invocation -> storedHistory.stream()
+				.anyMatch(row -> invocation.getArgument(0).equals(row.getPlayerId())
+						&& invocation.getArgument(1).equals(row.getRoundId())));
+		when(histories.save(any(PlayerHistory.class))).thenAnswer(invocation -> {
+			PlayerHistory row = invocation.getArgument(0);
+			storedHistory.add(row);
+			return row;
+		});
+		when(histories.findTop20ByPlayerIdOrderByPlayedAtDesc(any())).thenAnswer(invocation -> storedHistory.stream()
+				.filter(row -> invocation.getArgument(0).equals(row.getPlayerId()))
+				.sorted(Comparator.comparing(PlayerHistory::getPlayedAt, Comparator.nullsLast(Comparator.reverseOrder())))
+				.limit(20)
+				.toList());
 	}
 
 	private static PlacedBet bet(String roundId, String spotId, String amount) {
