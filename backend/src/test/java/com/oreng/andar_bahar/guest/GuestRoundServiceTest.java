@@ -217,6 +217,32 @@ class GuestRoundServiceTest {
 	}
 
 	@Test
+	void dealFollowsTheConfiguredProfitPercent() {
+		GameSession session = GameSession.start("player-1");
+		session.setId("session-1");
+		when(sessions.findByToken("token-1")).thenReturn(Optional.of(session));
+		when(random.nextInt(anyInt())).thenReturn(0);
+		when(rounds.findFirstByTableKey(GuestRound.TABLE_KEY)).thenReturn(Optional.empty());
+		GuestRound[] stored = new GuestRound[1];
+		when(rounds.save(any(GuestRound.class))).thenAnswer(invocation -> {
+			stored[0] = invocation.getArgument(0);
+			return stored[0];
+		});
+		when(rounds.findById("AAAAAA")).thenAnswer(invocation -> Optional.ofNullable(stored[0]));
+		PlacedBet bahar = bet("AAAAAA", "bahar", "10");
+		bahar.setSessionId("session-1");
+		when(bets.findByRoundId("AAAAAA")).thenReturn(List.of(bahar));
+
+		GuestRoundService guestRounds = new GuestRoundService(
+				sessions, rounds, bets, histories, platformSessions, new PlayMode("guest"), random, Clock.systemUTC(), new BigDecimal("50"));
+		GuestRoundResponse opened = guestRounds.open("token-1");
+		ReflectionTestUtils.setField(stored[0], "bettingClosesAt", Instant.EPOCH);
+		GuestRoundResponse dealt = guestRounds.deal("token-1", opened.roundId());
+
+		assertThat(dealt.winner()).isEqualTo(RoundDeal.ANDAR);
+	}
+
+	@Test
 	void dealStoresASeparateHistoryRowForEachPlayer() {
 		GameSession first = GameSession.start("player-1");
 		first.setId("session-1");

@@ -4,8 +4,6 @@ import java.math.BigDecimal;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -13,6 +11,7 @@ import java.util.Map;
 import java.util.Random;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -23,6 +22,7 @@ import com.oreng.andar_bahar.bet.PlacedBetRepository;
 import com.oreng.andar_bahar.config.PlayMode;
 import com.oreng.andar_bahar.game.Deck;
 import com.oreng.andar_bahar.game.PlayingCard;
+import com.oreng.andar_bahar.game.ProfitDeal;
 import com.oreng.andar_bahar.game.RoundDeal;
 import com.oreng.andar_bahar.live.PlatformSession;
 import com.oreng.andar_bahar.live.PlatformSessionRepository;
@@ -50,6 +50,8 @@ public class GuestRoundService {
 
 	private final Clock clock;
 
+	private final BigDecimal profitPercent;
+
 	private final Object table = new Object();
 
 	@Autowired
@@ -59,8 +61,9 @@ public class GuestRoundService {
 			PlacedBetRepository bets,
 			PlayerHistoryRepository histories,
 			PlatformSessionRepository platformSessions,
-			PlayMode playMode) {
-		this(sessions, rounds, bets, histories, platformSessions, playMode, new SecureRandom(), Clock.systemUTC());
+			PlayMode playMode,
+			@Value("${bet.round-profit-percent:0}") BigDecimal profitPercent) {
+		this(sessions, rounds, bets, histories, platformSessions, playMode, new SecureRandom(), Clock.systemUTC(), profitPercent);
 	}
 
 	GuestRoundService(
@@ -72,6 +75,19 @@ public class GuestRoundService {
 			PlayMode playMode,
 			Random random,
 			Clock clock) {
+		this(sessions, rounds, bets, histories, platformSessions, playMode, random, clock, BigDecimal.ZERO);
+	}
+
+	GuestRoundService(
+			GameSessionRepository sessions,
+			GuestRoundRepository rounds,
+			PlacedBetRepository bets,
+			PlayerHistoryRepository histories,
+			PlatformSessionRepository platformSessions,
+			PlayMode playMode,
+			Random random,
+			Clock clock,
+			BigDecimal profitPercent) {
 		this.sessions = sessions;
 		this.rounds = rounds;
 		this.bets = bets;
@@ -80,6 +96,7 @@ public class GuestRoundService {
 		this.playMode = playMode;
 		this.random = random;
 		this.clock = clock;
+		this.profitPercent = profitPercent == null ? BigDecimal.ZERO : profitPercent;
 	}
 
 	public GuestRoundResponse open(String token) {
@@ -154,13 +171,23 @@ public class GuestRoundService {
 	private void dealNow(GuestRound round) {
 		if (GuestRound.STATUS_FINISHED.equals(round.getStatus())) return;
 		PlayingCard middle = new PlayingCard(round.getRank(), round.getSuit());
-		List<PlayingCard> shoe = new ArrayList<>(Deck.without(middle));
-		Collections.shuffle(shoe, random);
+		List<PlayingCard> shoe = ProfitDeal.shoe(middle, stakesFor(round.getId()), profitPercent, random);
 		RoundDeal.Result result = RoundDeal.play(middle, shoe);
 		round.finish(faces(result.andar()), faces(result.bahar()), result.winner());
 		round.scheduleDeal(
 				round.getBettingClosesAt().plusMillis(GuestRound.DEAL_PAUSE_MS),
 				result.andar().size() + result.bahar().size());
+	}
+
+	private Map<String, BigDecimal> stakesFor(String roundId) {
+		Map<String, BigDecimal> stakes = new HashMap<>();
+		List<PlacedBet> placed = bets.findByRoundId(roundId);
+		if (placed == null) return stakes;
+		for (PlacedBet bet : placed) {
+			if (bet.getSpotId() == null || bet.getAmount() == null || bet.getAmount().signum() <= 0) continue;
+			stakes.merge(bet.getSpotId(), bet.getAmount(), BigDecimal::add);
+		}
+		return stakes;
 	}
 
 	private void recordHistory(GuestRound round) {

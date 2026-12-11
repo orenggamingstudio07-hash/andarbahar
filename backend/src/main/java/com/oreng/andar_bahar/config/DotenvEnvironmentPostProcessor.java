@@ -62,6 +62,9 @@ public class DotenvEnvironmentPostProcessor implements EnvironmentPostProcessor,
 		if (values.containsKey("ROUND_BET_LIMIT")) {
 			values.put("bet.round-limit", values.get("ROUND_BET_LIMIT"));
 		}
+		if (values.containsKey("ROUND_PROFIT_PERCENT")) {
+			values.put("bet.round-profit-percent", values.get("ROUND_PROFIT_PERCENT"));
+		}
 		if (!values.isEmpty()) {
 			environment.getPropertySources().addFirst(new MapPropertySource("dotenv", values));
 		}
