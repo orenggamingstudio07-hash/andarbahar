@@ -127,7 +127,9 @@ export default function BackgroundSound({ musicOn = true, sfxOn = true, bettingS
     window.addEventListener('andar-bahar-dealer-audio-start', spinStart)
     window.addEventListener('andar-bahar-dealer-audio-end', spinEnd)
     startMusic()
-    window.addEventListener('pointerdown', resume)
+    window.addEventListener('touchend', resume, { passive: true })
+    window.addEventListener('pointerdown', resume, { passive: true })
+    window.addEventListener('click', resume, { passive: true })
     window.addEventListener('keydown', resume)
 
     return () => {
@@ -135,7 +137,9 @@ export default function BackgroundSound({ musicOn = true, sfxOn = true, bettingS
       openRoundRef.current = null
       playVoiceRef.current = null
       window.clearTimeout(timer)
+      window.removeEventListener('touchend', resume)
       window.removeEventListener('pointerdown', resume)
+      window.removeEventListener('click', resume)
       window.removeEventListener('keydown', resume)
       window.removeEventListener('andar-bahar-spin-start', spinStart)
       window.removeEventListener('andar-bahar-spin-end', spinEnd)

@@ -1,46 +1,75 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
-  dealerClipKey,
-  dealerVideoMode,
+  DEALER_VIDEO_DURATION_MS,
   dealerVideoSrc,
   hasDealerVoice,
+  resolveDealerPlayback,
   shouldLoopDealerVideo,
-  winModeForSide,
 } from './dealerVideo.js'
 
-test('welcome video plays before rounds start and once for every new round', () => {
-  assert.equal(dealerVideoMode({ welcomePending: true, phase: 'betting', roundId: 'R1' }), 'welcome')
-  assert.equal(dealerVideoMode({ phase: 'preview', roundId: 'R2' }), 'welcome')
-  assert.equal(dealerVideoMode({ phase: 'betting', roundId: 'R2' }), 'welcome')
-  assert.equal(shouldLoopDealerVideo('welcome'), false)
-  assert.equal(hasDealerVoice('welcome'), true)
-  const key = dealerClipKey('welcome', 'R2')
-  assert.equal(dealerVideoMode({ phase: 'betting', roundId: 'R2', doneKeys: [key] }), 'idle')
-  assert.equal(dealerVideoMode({ phase: 'preview', roundId: 'R3', doneKeys: [key] }), 'welcome')
-})
+const round = {
+  roundId: 'R100',
+  status: 'BEFORE_START',
+  bettingOpensAt: '2026-12-19T10:00:03.000Z',
+  bettingClosesAt: '2026-12-19T10:00:28.000Z',
+}
 
-test('idle video replays during clear/dealing and when welcome finishes', () => {
-  assert.equal(dealerVideoMode({ welcomePending: false, phase: 'clear', winner: null }), 'idle')
-  assert.equal(dealerVideoMode({ welcomePending: false, phase: 'preview', roundId: null }), 'idle')
-  assert.equal(dealerVideoMode({ welcomePending: false, phase: 'dealing', roundId: 'R1' }), 'idle')
+const finishedRound = {
+  ...round,
+  status: 'FINISHED',
+  winner: 'ANDAR',
+  animationEndsAt: '2026-12-19T10:00:34.000Z',
+  resultEndsAt: '2026-12-19T10:00:39.000Z',
+  nextRoundAt: '2026-12-19T10:00:44.000Z',
+}
+
+test('new and existing players see the exact same welcome video timestamp', () => {
+  const start = Date.parse('2026-12-19T10:00:00.000Z')
+  const early = resolveDealerPlayback(round, start + 500)
+  const late = resolveDealerPlayback(round, start + 4500)
+  const after = resolveDealerPlayback(round, start + 8000)
+
+  assert.equal(early.mode, 'welcome')
+  assert.equal(early.key, 'R100:welcome')
+  assert.equal(early.offsetSec, 0.5)
+  assert.equal(hasDealerVoice('welcome'), true)
+  assert.equal(shouldLoopDealerVideo('welcome'), false)
+
+  // A player joining 4.5s into the round jumps right to 4.5s instead of 0s
+  assert.equal(late.mode, 'welcome')
+  assert.equal(late.offsetSec, 4.5)
+
+  // After 8s, everyone transitions cleanly to idle together
+  assert.equal(after.mode, 'idle')
   assert.equal(shouldLoopDealerVideo('idle'), true)
   assert.equal(hasDealerVoice('idle'), false)
 })
 
-test('andar and bahar win videos play on matching results and hold until ended', () => {
-  assert.equal(winModeForSide('ANDAR'), 'andarWin')
-  assert.equal(winModeForSide('BAHAR'), 'baharWin')
-  assert.equal(dealerVideoMode({ phase: 'result', roundId: 'R1', winner: 'ANDAR' }), 'andarWin')
-  assert.equal(dealerVideoMode({ phase: 'result', roundId: 'R1', winner: 'BAHAR' }), 'baharWin')
-  assert.equal(dealerVideoMode({ activeWinMode: 'andarWin', phase: 'clear', winner: null }), 'andarWin')
-  assert.equal(dealerVideoMode({ activeWinMode: 'baharWin', phase: 'clear', winner: null }), 'baharWin')
-  const key = dealerClipKey('andarWin', 'R1', 'ANDAR')
-  assert.equal(dealerVideoMode({ phase: 'result', roundId: 'R1', winner: 'ANDAR', doneKeys: [key] }), 'idle')
-  assert.equal(shouldLoopDealerVideo('andarWin'), false)
-  assert.equal(shouldLoopDealerVideo('baharWin'), false)
-  assert.equal(hasDealerVoice('andarWin'), true)
+test('win videos sync to server animationEndsAt for late joiners and return to idle after 8s', () => {
+  const winStart = Date.parse(finishedRound.animationEndsAt)
+  const atStart = resolveDealerPlayback(finishedRound, winStart + 200)
+  const midJoin = resolveDealerPlayback(finishedRound, winStart + 4200)
+  const finished = resolveDealerPlayback(finishedRound, winStart + DEALER_VIDEO_DURATION_MS.andarWin)
+
+  assert.equal(atStart.mode, 'andarWin')
+  assert.equal(atStart.offsetSec, 0.2)
+  assert.equal(midJoin.mode, 'andarWin')
+  assert.equal(midJoin.offsetSec, 4.2)
+  assert.equal(finished.mode, 'idle')
+
+  const bahar = resolveDealerPlayback({ ...finishedRound, winner: 'BAHAR' }, winStart + 3100)
+  assert.equal(bahar.mode, 'baharWin')
+  assert.equal(bahar.offsetSec, 3.1)
   assert.equal(hasDealerVoice('baharWin'), true)
+})
+
+test('idle video wraps deterministically from the server clock when no round is loaded', () => {
+  const a = resolveDealerPlayback(null, 10000)
+  const b = resolveDealerPlayback(null, 10000 + DEALER_VIDEO_DURATION_MS.idle)
+  assert.equal(a.mode, 'idle')
+  assert.equal(b.mode, 'idle')
+  assert.equal(a.offsetSec, b.offsetSec)
 })
 
 test('video URLs respect base path', () => {

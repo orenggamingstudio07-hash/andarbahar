@@ -75,6 +75,34 @@
   opacity: 1;
 }
 
+.dealer-sound-pill {
+  position: absolute;
+  right: 2.2cqw;
+  bottom: 2.2cqw;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  padding: 0.45cqw 2.1cqw;
+  border: 1px solid rgba(226, 180, 74, 0.85);
+  border-radius: 999px;
+  background: rgba(10, 18, 28, 0.78);
+  color: #ffe7a3;
+  font-family: Poppins, sans-serif;
+  font-size: clamp(0.6rem, 2.5cqw, 0.74rem);
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+}
+
+.dealer-sound-pill:focus-visible {
+  outline: 2px solid #ffe7a3;
+  outline-offset: 2px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .dealer-video-layer {
     transition: none;
