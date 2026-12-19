@@ -42,24 +42,32 @@ const RANGE_BETS = CARD_RANGES.map((range) => ({
 function CountBadge({ count }) {
   return (
     <div className="count-badge" aria-label={`${count} cards`}>
-      <svg className="count-shape" viewBox="0 0 100 112" aria-hidden="true">
+      <svg className="count-shape" viewBox="0 0 100 100" aria-hidden="true">
         <defs>
-          <linearGradient id="badge-gold" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#fff1b8" />
-            <stop offset="50%" stopColor="#e2b44a" />
-            <stop offset="100%" stopColor="#a87420" />
+          <linearGradient id="badge-gold" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#fff3c4" />
+            <stop offset="38%" stopColor="#d9aa43" />
+            <stop offset="72%" stopColor="#865d17" />
+            <stop offset="100%" stopColor="#f2d580" />
           </linearGradient>
-          <linearGradient id="badge-green" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#4eaf4a" />
-            <stop offset="55%" stopColor="#1d7a30" />
-            <stop offset="100%" stopColor="#0d5520" />
-          </linearGradient>
+          <radialGradient id="badge-core" cx="50%" cy="32%" r="72%">
+            <stop offset="0%" stopColor="#1b8055" />
+            <stop offset="52%" stopColor="#0a4630" />
+            <stop offset="100%" stopColor="#051f16" />
+          </radialGradient>
         </defs>
         <path
-          d="M50 5 C70 5 88 16 94 36 C98 54 86 74 68 86 C58 94 52 101 50 106 C48 101 42 94 32 86 C14 74 2 54 6 36 C12 16 30 5 50 5 Z"
-          fill="url(#badge-green)"
+          d="M50 4 L86 22 L94 50 L86 78 L50 96 L14 78 L6 50 L14 22 Z"
+          fill="url(#badge-core)"
           stroke="url(#badge-gold)"
-          strokeWidth="1.7"
+          strokeWidth="2.6"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M50 11 L80 26 L87 50 L80 74 L50 89 L20 74 L13 50 L20 26 Z"
+          fill="none"
+          stroke="rgba(255, 232, 166, 0.34)"
+          strokeWidth="1"
           strokeLinejoin="round"
         />
       </svg>

@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { VolumeX } from 'lucide-react'
 import {
   DEALER_VIDEO_FILES,
   dealerAudioSrc,
@@ -78,7 +77,6 @@ export default function DealerVideo({
     const now = typeof getServerNow === 'function' ? getServerNow() : Date.now()
     return resolveDealerPlayback(round, now).mode
   })
-  const [soundBlocked, setSoundBlocked] = useState(false)
   const [transition, setTransition] = useState(() => ({
     outgoing: null,
     visible: mode,
@@ -145,9 +143,24 @@ export default function DealerVideo({
     }
   }, [round?.roundId, round?.status, round?.animationEndsAt])
 
-  // Unlock the single unmuted <audio> element on first user gesture so every round plays audio automatically on mobile.
+  // Unlock the single unmuted <audio> element on first user gesture so every round plays audio automatically.
   useEffect(() => {
-    const unlockAudio = () => {
+    let unlocked = false
+    const removeListeners = () => {
+      window.removeEventListener('touchend', unlockAudio)
+      window.removeEventListener('pointerdown', unlockAudio)
+      window.removeEventListener('click', unlockAudio)
+      window.removeEventListener('keydown', unlockAudio)
+    }
+
+    const markUnlocked = () => {
+      if (unlocked) return
+      unlocked = true
+      removeListeners()
+    }
+
+    function unlockAudio() {
+      if (unlocked) return
       const voice = voiceAudioRef.current
       if (!voice) return
       const activeMode = modeRef.current
@@ -164,7 +177,7 @@ export default function DealerVideo({
         seekMediaSafely(voice, target.offsetSec)
         voice.play()
           .then(() => {
-            setSoundBlocked(false)
+            markUnlocked()
             if (!audioActive.current) {
               audioActive.current = true
               window.dispatchEvent(new Event('andar-bahar-dealer-audio-start'))
@@ -172,7 +185,7 @@ export default function DealerVideo({
           })
           .catch(() => {})
       } else {
-        // Silently unlock the single <audio> element during idle so the next round's voice autoplays unmuted on mobile.
+        // Silently unlock the single <audio> element during idle so the next round's voice autoplays unmuted.
         const welcomeSrc = dealerAudioSrc('welcome', baseUrl)
         if (welcomeSrc) {
           voice.src = welcomeSrc
@@ -182,40 +195,32 @@ export default function DealerVideo({
         const p = voice.play()
         if (p && typeof p.then === 'function') {
           p.then(() => {
-            voice.pause()
-            voice.volume = 1
-            try {
-              voice.currentTime = 0
-            } catch {
-              // Ignore
+            if (modeRef.current === activeMode) {
+              voice.pause()
+              try {
+                voice.currentTime = 0
+              } catch {
+                // Ignore
+              }
             }
-            setSoundBlocked(false)
+            voice.volume = 1
+            markUnlocked()
           }).catch(() => {
             voice.volume = 1
           })
         } else {
           voice.pause()
           voice.volume = 1
-          setSoundBlocked(false)
+          markUnlocked()
         }
       }
-
-      window.removeEventListener('touchend', unlockAudio)
-      window.removeEventListener('pointerdown', unlockAudio)
-      window.removeEventListener('click', unlockAudio)
-      window.removeEventListener('keydown', unlockAudio)
     }
 
     window.addEventListener('touchend', unlockAudio, { passive: true })
     window.addEventListener('pointerdown', unlockAudio, { passive: true })
     window.addEventListener('click', unlockAudio, { passive: true })
     window.addEventListener('keydown', unlockAudio)
-    return () => {
-      window.removeEventListener('touchend', unlockAudio)
-      window.removeEventListener('pointerdown', unlockAudio)
-      window.removeEventListener('click', unlockAudio)
-      window.removeEventListener('keydown', unlockAudio)
-    }
+    return removeListeners
   }, [baseUrl])
 
   // Seamless zero-dip video dissolve (videos stay muted so they never freeze on mobile) + synced unmuted <audio> playback.
@@ -313,14 +318,12 @@ export default function DealerVideo({
         audioPromise
           .then(() => {
             if (cancelled) return
-            setSoundBlocked(false)
             if (outgoingMode) fadeAudioVolume(voice, AUDIO_FADE_MS, () => cancelled)
             else voice.volume = 1
             emitAudio(true)
           })
           .catch(() => {
             if (cancelled) return
-            setSoundBlocked(true)
             emitAudio(false)
           })
       } else {
@@ -377,12 +380,6 @@ export default function DealerVideo({
         />
       ))}
       <audio ref={voiceAudioRef} preload="auto" />
-      {soundBlocked && hasDealerVoice(mode) ? (
-        <button type="button" className="dealer-sound-pill" aria-label="Tap to turn on sound">
-          <VolumeX aria-hidden="true" size={14} />
-          <span>Tap for sound</span>
-        </button>
-      ) : null}
     </div>
   )
 }

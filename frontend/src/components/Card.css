@@ -410,7 +410,7 @@
 .window-frame {
   position: relative;
   z-index: 5;
-  width: min(46cqw, calc(84cqh * 1069 / 1472));
+  width: clamp(6.5rem, min(39cqw, calc(86cqh * 1069 / 1472)), 10.5rem);
   max-width: 100%;
   container-type: inline-size;
   pointer-events: none;
@@ -623,6 +623,11 @@
   box-shadow: none;
 }
 
+.playing-card.in-window .index-suit,
+.middle-reel-strip .index-suit {
+  width: 0.86em;
+}
+
 @keyframes middle-reel-spin {
   0% {
     transform: translateY(0);
@@ -746,4 +751,216 @@
   inset: 8%;
   border: 1px solid rgba(255, 255, 255, 0.45);
   border-radius: 4%;
+}
+
+/* Full-width responsive desktop casino table (mobile portrait stays untouched) */
+@media (min-width: 900px) and (min-aspect-ratio: 11 / 10) {
+  .stage {
+    max-width: none;
+    width: 100%;
+    height: 100dvh;
+  }
+
+  .stage::before {
+    inset: auto -10% -6%;
+    height: 28%;
+    border-radius: 50% 50% 0 0 / 22% 22% 0 0;
+  }
+
+  .game-header {
+    padding: 0 24px;
+    overflow: hidden;
+  }
+
+  .game-header.menu-open {
+    overflow: visible;
+  }
+
+  .player-bar {
+    padding: 14px 28px 0;
+    gap: 16px;
+  }
+
+  .icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .player-name {
+    font-size: 1rem;
+  }
+
+  .player-balance {
+    font-size: 0.88rem;
+  }
+
+  .player-notice {
+    font-size: 0.76rem;
+  }
+
+  .table-menu {
+    left: auto;
+    right: 0;
+    transform: none;
+    padding: 10px 8px;
+    border: 1px solid rgba(226, 180, 74, 0.38);
+    border-radius: 14px;
+    background: rgba(10, 18, 28, 0.86);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
+  }
+
+  .playfield {
+    width: calc(100% + 48px);
+    margin: 0 -24px;
+    padding: 32px calc(clamp(16px, 2.8vw, 48px) + 28px) 24px;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: clamp(18px, 3.2vw, 48px);
+  }
+
+  .playfield::before {
+    inset: 2px clamp(16px, 2.8vw, 48px) 6px;
+    border-radius: 0 0 46px 46px / 0 0 26px 26px;
+  }
+
+  .playfield::after {
+    inset: 2px calc(clamp(16px, 2.8vw, 48px) + 9px) 13px;
+    border-radius: 0 0 38px 38px / 0 0 20px 20px;
+  }
+
+  .window-frame {
+    width: clamp(5.5rem, calc(98cqh * 1069 / 1472), 13rem);
+  }
+
+  .round-row {
+    top: -6px;
+    gap: 8px;
+    transform: translate(-50%, -100%);
+  }
+
+  .round-id {
+    font-size: 0.74rem;
+    padding: 2px 10px;
+  }
+
+  .bet-timer {
+    font-size: 0.78rem;
+  }
+
+  .deal-anchor {
+    --card-h: clamp(4.1rem, 51.8cqh, 9.45rem);
+    --card-w: calc(var(--card-h) * 5 / 7);
+    --card-step: clamp(1.375rem, calc(var(--card-w) * 0.34), 2.625rem);
+    width: min(100%, 34rem);
+    height: calc(var(--card-h) + 1.25rem);
+  }
+
+  .deal-anchor::before {
+    border-color: rgba(226, 180, 74, 0.36);
+    border-radius: 14px;
+    background:
+      radial-gradient(ellipse 80% 70% at 50% 50%, rgba(16, 30, 48, 0.45), rgba(7, 16, 28, 0.68));
+    box-shadow:
+      inset 0 0 0 3px rgba(226, 180, 74, 0.08),
+      inset 0 2px 12px rgba(0, 0, 0, 0.48);
+    font-size: 0.92rem;
+    letter-spacing: 0.24em;
+  }
+
+  .deal-anchor.andar {
+    justify-self: end;
+  }
+
+  .deal-anchor.bahar {
+    justify-self: start;
+  }
+
+  .deal-side {
+    border-radius: 14px;
+  }
+
+  /* Andar fans right-to-left from inner edge: shift RIGHT as new cards arrive so latest stays visible */
+  .deal-stack {
+    inset: 0;
+    transform: translateX(calc(var(--shift, 0) * var(--card-step)));
+    transition: transform 0.65s cubic-bezier(0.22, 0.61, 0.36, 1);
+  }
+
+  /* Bahar fans left-to-right from inner edge: shift LEFT as new cards arrive so latest stays visible */
+  .deal-anchor.bahar .deal-stack {
+    transform: translateX(calc(var(--shift, 0) * var(--card-step) * -1));
+  }
+
+  .dealt-slot {
+    top: 50%;
+    left: auto;
+    right: calc(10px + var(--i) * var(--card-step));
+    width: var(--card-w);
+    transform: translateY(-50%);
+  }
+
+  .deal-anchor.bahar .dealt-slot {
+    right: auto;
+    left: calc(10px + var(--i) * var(--card-step));
+  }
+
+  .dealt-flight {
+    top: 50%;
+    right: calc(10px + (var(--i) - var(--shift, 0)) * var(--card-step));
+    left: auto;
+    width: var(--card-w);
+    transform: translateY(-50%);
+    animation: deal-andar-desktop 0.65s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+  }
+
+  .deal-anchor.bahar .dealt-flight {
+    right: auto;
+    left: calc(10px + (var(--i) - var(--shift, 0)) * var(--card-step));
+    animation-name: deal-bahar-desktop;
+  }
+
+  .playing-card.dealt {
+    font-size: calc(var(--card-w) * 0.2);
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.34);
+  }
+
+  .playing-card.dealt.is-match {
+    outline-width: 3px;
+    outline-offset: 2px;
+  }
+}
+
+@keyframes deal-andar-desktop {
+  from {
+    transform: translate3d(120px, -50%, 0) scale(1.04);
+    opacity: 0.92;
+  }
+  to {
+    transform: translate3d(0, -50%, 0) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes deal-bahar-desktop {
+  from {
+    transform: translate3d(-120px, -50%, 0) scale(1.04);
+    opacity: 0.92;
+  }
+  to {
+    transform: translate3d(0, -50%, 0) scale(1);
+    opacity: 1;
+  }
+}
+
+@media (min-width: 900px) and (min-aspect-ratio: 11 / 10) and (prefers-reduced-motion: reduce) {
+  .deal-stack {
+    transition: none;
+  }
+
+  .dealt-flight {
+    animation: none;
+  }
 }

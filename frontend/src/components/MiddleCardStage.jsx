@@ -138,7 +138,7 @@ function makeIndex(card, ink) {
   rank.anchor.set(0.5, 0)
   index.addChild(rank)
   if (card.suit) {
-    const suitSize = 15
+    const suitSize = 22
     index.addChild(drawSuit(card.suit, 0, rank.height + 2 + suitSize, suitSize, ink))
   }
   return index

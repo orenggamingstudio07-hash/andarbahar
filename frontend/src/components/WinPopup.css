@@ -53,3 +53,19 @@
     animation: none;
   }
 }
+
+@media (min-width: 900px) and (min-aspect-ratio: 11 / 10) {
+  .win-popup {
+    top: 52%;
+    width: 290px;
+    padding: 14px 20px;
+  }
+
+  .win-popup-title {
+    font-size: 0.92rem;
+  }
+
+  .win-popup-amount {
+    font-size: 1.75rem;
+  }
+}

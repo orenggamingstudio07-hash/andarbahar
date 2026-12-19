@@ -5,6 +5,7 @@ import { CHARACTERS, initialCharacter, rememberCharacter } from '../game/charact
 import { RANKS, SUITS, cardName, isRedSuit } from '../game/deck.js'
 import MiddleCardStage from './MiddleCardStage.jsx'
 import { tableSearch } from '../game/launch.js'
+import { desktopVisibleCards, mobileVisibleCards } from '../game/tableRound.js'
 import plaque from '../assets/Ornate Gold Plaque Frame.webp'
 import spinSound from '../assets/card-spin.wav'
 import Card from './Card.jsx'
@@ -120,13 +121,66 @@ function MiddleReel({ card, roundId, phase, spinMs, sfxOn = true }) {
   )
 }
 
+const DESKTOP_MEDIA_QUERY = '(min-width: 900px) and (min-aspect-ratio: 11 / 10)'
+
 function DealSide({ side, cards, matched }) {
-  const shift = Math.max(0, cards.length - 3)
+  const anchorRef = useRef(null)
+  const measureRef = useRef(() => {})
+  const [visibleLimit, setVisibleLimit] = useState(3)
+
+  useEffect(() => {
+    const anchor = anchorRef.current
+    const playfield = anchor?.parentElement
+    if (!anchor || !playfield || typeof window.matchMedia !== 'function') return undefined
+
+    const media = window.matchMedia(DESKTOP_MEDIA_QUERY)
+
+    const update = () => {
+      const style = window.getComputedStyle(playfield)
+      if (media.matches) {
+        const height = playfield.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)
+        const next = desktopVisibleCards(anchor.clientWidth, height)
+        setVisibleLimit((current) => (current === next ? current : next))
+        return
+      }
+      const width = playfield.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+      const next = mobileVisibleCards(anchor.clientHeight, anchor.clientWidth, width)
+      setVisibleLimit((current) => (current === next ? current : next))
+    }
+
+    measureRef.current = update
+
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(update) : null
+
+    observer?.observe(anchor)
+    observer?.observe(playfield)
+    media.addEventListener('change', update)
+    window.addEventListener('resize', update)
+    window.visualViewport?.addEventListener('resize', update)
+    const raf = requestAnimationFrame(update)
+
+    return () => {
+      cancelAnimationFrame(raf)
+      observer?.disconnect()
+      media.removeEventListener('change', update)
+      window.removeEventListener('resize', update)
+      window.visualViewport?.removeEventListener('resize', update)
+      measureRef.current = () => {}
+    }
+  }, [])
+
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => measureRef.current())
+    return () => cancelAnimationFrame(raf)
+  }, [cards.length])
+
+  const shift = Math.max(0, cards.length - visibleLimit)
   const last = cards.length - 1
   const arriving = last >= 0 ? cards[last] : null
 
   return (
     <div
+      ref={anchorRef}
       className={`deal-anchor ${side}${matched ? ' is-winner' : ''}`}
       aria-label={side === 'andar' ? 'Andar cards' : 'Bahar cards'}
     >
