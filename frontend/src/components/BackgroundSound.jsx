@@ -16,7 +16,7 @@ const WIN_CLIPS = {
   BAHAR: baharWins,
 }
 
-export default function BackgroundSound({ musicOn = true, sfxOn = true, roundId, bettingId, closesAt = null, winner, onBettingStarted, onBettingClosed, onWinSoundEnded }) {
+export default function BackgroundSound({ musicOn = true, sfxOn = true, bettingStartVoiceEnabled = true, bettingClosedVoiceEnabled = true, winVoiceEnabled = true, roundId, bettingId, closesAt = null, winner, onBettingStarted, onBettingClosed, onWinSoundEnded }) {
   const musicRef = useRef(null)
   const voiceRef = useRef(null)
   const onStartedRef = useRef(onBettingStarted)
@@ -28,9 +28,13 @@ export default function BackgroundSound({ musicOn = true, sfxOn = true, roundId,
   const heardWinRef = useRef(null)
   const musicOnRef = useRef(musicOn)
   const sfxOnRef = useRef(sfxOn)
+  const bettingStartVoiceEnabledRef = useRef(bettingStartVoiceEnabled)
+  const bettingClosedVoiceEnabledRef = useRef(bettingClosedVoiceEnabled)
   const closesAtRef = useRef(closesAt)
   musicOnRef.current = musicOn
   sfxOnRef.current = sfxOn
+  bettingStartVoiceEnabledRef.current = bettingStartVoiceEnabled
+  bettingClosedVoiceEnabledRef.current = bettingClosedVoiceEnabled
   closesAtRef.current = closesAt
 
   useEffect(() => {
@@ -76,7 +80,7 @@ export default function BackgroundSound({ musicOn = true, sfxOn = true, roundId,
 
     const closeBetting = () => {
       if (cancelled) return
-      playVoice(bettingClosed)
+      if (bettingClosedVoiceEnabledRef.current) playVoice(bettingClosed)
       onClosedRef.current?.()
     }
 
@@ -88,7 +92,7 @@ export default function BackgroundSound({ musicOn = true, sfxOn = true, roundId,
         closeBetting()
         return
       }
-      playVoice(placeYourBet)
+      if (bettingStartVoiceEnabledRef.current) playVoice(placeYourBet)
       onStartedRef.current?.()
       timer = window.setTimeout(closeBetting, wait)
     }
@@ -120,6 +124,8 @@ export default function BackgroundSound({ musicOn = true, sfxOn = true, roundId,
     voice.addEventListener('ended', restore)
     window.addEventListener('andar-bahar-spin-start', spinStart)
     window.addEventListener('andar-bahar-spin-end', spinEnd)
+    window.addEventListener('andar-bahar-dealer-audio-start', spinStart)
+    window.addEventListener('andar-bahar-dealer-audio-end', spinEnd)
     startMusic()
     window.addEventListener('pointerdown', resume)
     window.addEventListener('keydown', resume)
@@ -133,6 +139,8 @@ export default function BackgroundSound({ musicOn = true, sfxOn = true, roundId,
       window.removeEventListener('keydown', resume)
       window.removeEventListener('andar-bahar-spin-start', spinStart)
       window.removeEventListener('andar-bahar-spin-end', spinEnd)
+      window.removeEventListener('andar-bahar-dealer-audio-start', spinStart)
+      window.removeEventListener('andar-bahar-dealer-audio-end', spinEnd)
       voice.removeEventListener('play', duck)
       voice.removeEventListener('ended', restore)
       music.pause()
@@ -163,6 +171,7 @@ export default function BackgroundSound({ musicOn = true, sfxOn = true, roundId,
   }, [bettingId])
 
   useEffect(() => {
+    if (!winVoiceEnabled) return undefined
     const clip = WIN_CLIPS[winner]
     if (!clip) return undefined
     const key = `${roundId}:${winner}`
@@ -172,7 +181,7 @@ export default function BackgroundSound({ musicOn = true, sfxOn = true, roundId,
       playVoiceRef.current?.(clip)
     }, WIN_SOUND_DELAY_MS)
     return () => window.clearTimeout(timer)
-  }, [winner, roundId])
+  }, [winner, roundId, winVoiceEnabled])
 
   return (
     <>

@@ -8,6 +8,7 @@ import { tableSearch } from '../game/launch.js'
 import plaque from '../assets/Ornate Gold Plaque Frame.webp'
 import spinSound from '../assets/card-spin.wav'
 import Card from './Card.jsx'
+import DealerVideo from './DealerVideo.jsx'
 
 function MenuIcon() {
   return (
@@ -181,6 +182,9 @@ export default function Header({
   onToggleMusic,
   sfxOn = true,
   onToggleSfx,
+  welcomePending = false,
+  videoRoundId = null,
+  onWelcomeEnd,
 }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [charactersOpen, setCharactersOpen] = useState(false)
@@ -295,6 +299,14 @@ export default function Header({
           ) : null}
         </div>
       </div>
+      <DealerVideo
+        welcomePending={welcomePending}
+        phase={phase}
+        roundId={videoRoundId ?? roundId}
+        winner={matchedSide}
+        sfxOn={sfxOn}
+        onWelcomeEnd={onWelcomeEnd}
+      />
       <div className="playfield">
       <DealSide side="andar" cards={andar} matched={matchedSide === 'ANDAR'} />
       <div className="window-frame">
@@ -310,7 +322,7 @@ export default function Header({
         ) : null}
         <img src={plaque} alt="" className="relative z-10 block h-auto w-full" />
         {windowCard ? (
-          <MiddleReel card={windowCard} roundId={roundId} phase={phase} spinMs={spinMs} sfxOn={sfxOn} />
+          <MiddleReel card={windowCard} roundId={roundId} phase={phase} spinMs={spinMs} sfxOn={sfxOn && !welcomePending} />
         ) : null}
       </div>
       <DealSide side="bahar" cards={bahar} matched={matchedSide === 'BAHAR'} />

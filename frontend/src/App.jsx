@@ -67,6 +67,7 @@ function App() {
   const [tableClosed, setTableClosed] = useState(false)
   const [musicOn, setMusicOn] = useState(() => sessionStorage.getItem('andar-bahar-music') !== 'off')
   const [sfxOn, setSfxOn] = useState(() => sessionStorage.getItem('andar-bahar-sfx') !== 'off')
+  const [welcomePending, setWelcomePending] = useState(true)
   const [roundStakeLimit, setRoundStakeLimit] = useState(ROUND_STAKE_LIMIT)
   const sessionRef = useRef(session)
   const roundRef = useRef(round)
@@ -396,39 +397,44 @@ function App() {
               return next
             })
           }}
-          roundId={phase === 'clear' ? null : round?.roundId ?? null}
-          secondsLeft={phase === 'betting' ? secondsLeft : null}
-          windowCard={phase === 'clear' ? null : round?.card}
+          roundId={welcomePending || phase === 'clear' ? null : round?.roundId ?? null}
+          videoRoundId={round?.roundId ?? null}
+          secondsLeft={!welcomePending && phase === 'betting' ? secondsLeft : null}
+          windowCard={welcomePending || phase === 'clear' ? null : round?.card}
           phase={phase}
+          welcomePending={welcomePending}
+          onWelcomeEnd={() => setWelcomePending(false)}
           spinMs={
-            phase === 'preview' && round?.bettingOpensAt
+            !welcomePending && phase === 'preview' && round?.bettingOpensAt
               ? Math.max(0, Date.parse(round.bettingOpensAt) - (Date.now() + clockSkew.current))
               : 0
           }
-          andar={showResult ? andarShown : []}
-          bahar={showResult ? baharShown : []}
-          matchedSide={phase === 'result' ? matchedSide : null}
+          andar={!welcomePending && showResult ? andarShown : []}
+          bahar={!welcomePending && showResult ? baharShown : []}
+          matchedSide={!welcomePending && phase === 'result' ? matchedSide : null}
         />
         <BetBoard
           key={round?.roundId ?? 'pending'}
-          open={phase === 'betting' && Boolean(session) && !tableClosed}
-          cardCount={showResult ? shown : 0}
+          open={!welcomePending && phase === 'betting' && Boolean(session) && !tableClosed}
+          cardCount={!welcomePending && showResult ? shown : 0}
           stakes={stakes}
           odds={boardOdds(round?.card?.suit)}
-          winning={phase === 'result' && dealt && round?.card ? winningBetIds(round.card, dealt) : []}
-          winner={phase === 'result' ? matchedSide : null}
+          winning={!welcomePending && phase === 'result' && dealt && round?.card ? winningBetIds(round.card, dealt) : []}
+          winner={!welcomePending && phase === 'result' ? matchedSide : null}
           onPlaceStake={placeStake}
           onResetStakes={resetStakes}
         />
-        <WinPopup side={matchedSide} amount={showWinPopup ? winAmount : 0} />
+        <WinPopup side={matchedSide} amount={!welcomePending && showWinPopup ? winAmount : 0} />
         {betNotice ? <BetNotice key={betNotice.id} message={betNotice.message} /> : null}
         <BackgroundSound
           musicOn={musicOn}
           sfxOn={sfxOn}
+          bettingStartVoiceEnabled={false}
+          winVoiceEnabled={false}
           roundId={round?.roundId ?? null}
-          bettingId={phase === 'betting' ? round?.roundId ?? null : null}
+          bettingId={!welcomePending && phase === 'betting' ? round?.roundId ?? null : null}
           closesAt={round?.bettingClosesAt ? Date.parse(round.bettingClosesAt) - clockSkew.current : null}
-          winner={phase === 'result' ? matchedSide : null}
+          winner={!welcomePending && phase === 'result' ? matchedSide : null}
         />
       </div>
     </div>
