@@ -5,6 +5,12 @@ export const DEALER_VIDEO_FILES = {
   baharWin: 'videos/bahar-wins.mp4',
 }
 
+export const DEALER_AUDIO_FILES = {
+  welcome: 'audio/welcome.mp3',
+  andarWin: 'audio/andar-wins.mp3',
+  baharWin: 'audio/bahar-wins.mp3',
+}
+
 export const DEALER_VIDEO_DURATION_MS = {
   welcome: 8000,
   idle: 8042,
@@ -17,6 +23,13 @@ export const ROUND_PREVIEW_MS = 3000
 
 export function dealerVideoSrc(mode, baseUrl = '/') {
   const file = DEALER_VIDEO_FILES[mode] || DEALER_VIDEO_FILES.idle
+  const prefix = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`
+  return `${prefix}${file}`
+}
+
+export function dealerAudioSrc(mode, baseUrl = '/') {
+  const file = DEALER_AUDIO_FILES[mode]
+  if (!file) return null
   const prefix = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`
   return `${prefix}${file}`
 }

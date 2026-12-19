@@ -301,7 +301,6 @@ export default function Header({
       <DealerVideo
         round={round}
         getServerNow={getServerNow}
-        sfxOn={sfxOn}
       />
       <div className="playfield">
       <DealSide side="andar" cards={andar} matched={matchedSide === 'ANDAR'} />

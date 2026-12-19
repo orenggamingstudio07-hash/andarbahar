@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   DEALER_VIDEO_DURATION_MS,
+  dealerAudioSrc,
   dealerVideoSrc,
   hasDealerVoice,
   resolveDealerPlayback,
@@ -77,4 +78,8 @@ test('video URLs respect base path', () => {
   assert.equal(dealerVideoSrc('idle', '/game'), '/game/videos/dealer-idle.mp4')
   assert.equal(dealerVideoSrc('andarWin', '/game/'), '/game/videos/andar-wins.mp4')
   assert.equal(dealerVideoSrc('baharWin', '/'), '/videos/bahar-wins.mp4')
+  assert.equal(dealerAudioSrc('welcome', '/'), '/audio/welcome.mp3')
+  assert.equal(dealerAudioSrc('idle', '/'), null)
+  assert.equal(dealerAudioSrc('andarWin', '/game/'), '/game/audio/andar-wins.mp3')
+  assert.equal(dealerAudioSrc('baharWin', '/game'), '/game/audio/bahar-wins.mp3')
 })
